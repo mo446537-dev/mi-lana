@@ -60,7 +60,7 @@
     .app-shell {
       max-width: 520px;
       margin: 0 auto;
-      padding: calc(12px + var(--safe-top)) 14px calc(98px + var(--safe-bottom));
+      padding: calc(12px + env(safe-area-inset-top, 0px)) 14px calc(98px + env(safe-area-inset-bottom, 0px));
       min-height: 100vh;
     }
 
@@ -478,11 +478,19 @@
       color: #fcd34d; border-radius: 12px; padding: 10px 12px; font-size: 12.5px; margin-bottom: 11px;
     }
     body.light .warn-box { color: #92400e; }
-    .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; }
+    .row-2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 9px; }
+    .row-2 > * { min-width: 0; }
+    input[type="date"], input[type="time"] { min-width: 0; max-width: 100%; -webkit-appearance: none; appearance: none; }
+    .group-chips {
+      display: flex; gap: 6px; overflow-x: auto; padding: 7px 0 2px;
+      scrollbar-width: none;
+    }
+    .group-chips::-webkit-scrollbar { display: none; }
+    .group-chips .chip { padding: 5px 10px; font-size: 11.5px; }
 
     /* Toast / Push preview */
     .toast {
-      position: fixed; top: calc(14px + var(--safe-top)); left: 50%; transform: translateX(-50%) translateY(-120%);
+      position: fixed; top: max(54px, calc(env(safe-area-inset-top, 0px) + 12px)); left: 50%; transform: translateX(-50%) translateY(-180%);
       width: calc(100% - 28px); max-width: 460px;
       background: #1e293b; color: #f8fafc;
       border: 1px solid rgba(99,102,241,0.45);
@@ -758,12 +766,12 @@
   (function() {
     'use strict';
 
-    const APP_VERSION = '1.0.1';
+    const APP_VERSION = '1.0.2';
     const STORAGE_KEY = 'mi_lana_pwa_data_v5';
     const MONTH_ES = ['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
     const MONTH_FULL_ES = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
     const CATEGORIES = ['Comida','Transporte','Deudas','Suscripciones','Sueldo','Universidad','Salud','Entretenimiento','Ahorro','Transferencia','Otros'];
-    const DEBT_GROUPS = ['NU (Mía)','NU (Mamá)','Mercado Pago (Mía)','Mercado Pago (Papá)','Liverpool (Libreta)','Dinero Plus','Suscripciones','Otros'];
+    const DEFAULT_DEBT_GROUPS = ['Tarjeta de crédito','Préstamo','Suscripciones','Servicios','Compras a meses','Otros'];
     const CHART_COLORS = ['#6366f1','#06b6d4','#10b981','#f59e0b','#f43f5e','#8b5cf6','#ec4899','#14b8a6'];
 
     let state = null;
@@ -906,6 +914,46 @@
 
     function getDebtInterestTotal(debt) {
       return round2((debt.schedule || []).reduce((s, i) => s + getItemInterestTotal(i), 0));
+    }
+
+    function getAvailableDebtGroups() {
+      const existing = Array.from(new Set((state && state.debts ? state.debts : []).map(d => (d.group || '').trim()).filter(Boolean)));
+      const merged = [...existing];
+      DEFAULT_DEBT_GROUPS.forEach(g => {
+        if (!merged.some(x => x.toLowerCase() === g.toLowerCase())) merged.push(g);
+      });
+      return merged;
+    }
+
+    function renderGroupChipsHTML(containerId, inputId, currentVal) {
+      const groups = getAvailableDebtGroups();
+      const cur = (currentVal || '').trim().toLowerCase();
+      return `<div class="group-chips" id="${containerId}">` +
+        groups.map(g => {
+          const active = g.toLowerCase() === cur ? 'active' : '';
+          return `<button type="button" class="chip ${active}" data-group-val="${esc(g)}">${esc(g)}</button>`;
+        }).join('') +
+      `</div>`;
+    }
+
+    function bindGroupChips(containerId, inputId) {
+      const box = $(containerId);
+      const inp = $(inputId);
+      if (!box || !inp) return;
+      const syncActive = () => {
+        const val = inp.value.trim().toLowerCase();
+        box.querySelectorAll('.chip').forEach(btn => {
+          btn.classList.toggle('active', (btn.dataset.groupVal || '').toLowerCase() === val);
+        });
+      };
+      box.querySelectorAll('.chip').forEach(btn => {
+        btn.addEventListener('click', () => {
+          inp.value = btn.dataset.groupVal || '';
+          syncActive();
+          inp.focus();
+        });
+      });
+      inp.addEventListener('input', syncActive);
     }
 
     function getAccountById(id) {
@@ -1302,6 +1350,8 @@
       $('debtsTotalRem').textContent = fmt(totalRem);
       $('debtsTotalPaid').textContent = fmt(totalPaid);
       $('debtsOverallBar').style.width = pct + '%';
+      const hasDineroPlus = state.debts.some(d => d.group === 'Dinero Plus');
+      if ($('btnAddDineroPlus')) $('btnAddDineroPlus').classList.toggle('hidden', !hasDineroPlus);
       $('debtsDeferredNote').textContent = defTotal > 0
         ? `Incluye ${fmt(defTotal)} aplazado${defItems.length===1?'':'s'} (${defItems.length})`
         : '';
@@ -2074,7 +2124,7 @@
 
           <div class="field">
             <label>Motivo / Nota (opcional)</label>
-            <input id="defNote" type="text" value="${esc(item.deferredNote || '')}" class="field-input" placeholder="Ej. Esperando quincena, convenio NU, prioridad otro pago..." />
+            <input id="defNote" type="text" value="${esc(item.deferredNote || '')}" class="field-input" placeholder="Ej. Esperando quincena, convenio, prioridad otro pago..." />
           </div>
 
           <div style="display:grid;gap:8px;">
@@ -2443,29 +2493,26 @@
         <form id="newDebtForm">
           <div class="field">
             <label>Nombre</label>
-            <input id="ndName" type="text" class="field-input" placeholder="Ej. Tarjeta, Seguro, Internet..." required />
+            <input id="ndName" type="text" class="field-input" placeholder="Ej. Celular, Renta, Internet, Compra MSI..." required />
+          </div>
+          <div class="field">
+            <label>Tarjeta o Grupo (escribe el tuyo o elige uno)</label>
+            <input id="ndGroup" type="text" class="field-input" placeholder="Ej. BBVA, Nu, Liverpool, Préstamo..." required />
+            ${renderGroupChipsHTML('ndGroupChips', 'ndGroup', '')}
           </div>
           <div class="row-2">
-            <div class="field">
-              <label>Grupo</label>
-              <select id="ndGroup" class="field-select">
-                ${DEBT_GROUPS.map(g => `<option value="${g}">${g}</option>`).join('')}
-              </select>
-            </div>
             <div class="field">
               <label>Monto mensual</label>
-              <input id="ndAmt" type="number" step="0.01" min="0.01" class="field-input" required />
+              <input id="ndAmt" type="number" step="0.01" min="0.01" class="field-input" placeholder="0.00" required />
             </div>
-          </div>
-          <div class="row-2">
             <div class="field">
               <label>Total de pagos</label>
               <input id="ndMonths" type="number" min="1" max="60" value="1" class="field-input" required />
             </div>
-            <div class="field">
-              <label>Primer vencimiento</label>
-              <input id="ndDate" type="date" value="${todayISO()}" class="field-input" required />
-            </div>
+          </div>
+          <div class="field">
+            <label>Primer vencimiento</label>
+            <input id="ndDate" type="date" value="${todayISO()}" class="field-input" required />
           </div>
           <div class="field">
             <label>Nota opcional</label>
@@ -2474,10 +2521,11 @@
           <button type="submit" class="btn-block btn-primary">Crear deuda</button>
         </form>
       `);
+      bindGroupChips('ndGroupChips', 'ndGroup');
       $('newDebtForm').addEventListener('submit', (e) => {
         e.preventDefault();
         const name = $('ndName').value.trim();
-        const group = $('ndGroup').value;
+        const group = $('ndGroup').value.trim() || 'Otros';
         const amt = round2($('ndAmt').value);
         const months = Math.max(1, parseInt($('ndMonths').value, 10) || 1);
         const start = parseISO($('ndDate').value);
@@ -2515,10 +2563,9 @@
             <input id="edName" type="text" value="${esc(debt.name)}" class="field-input" required />
           </div>
           <div class="field">
-            <label>Grupo</label>
-            <select id="edGroup" class="field-select">
-              ${DEBT_GROUPS.map(g => `<option value="${g}" ${g===debt.group?'selected':''}>${g}</option>`).join('')}
-            </select>
+            <label>Tarjeta o Grupo (escribe o elige)</label>
+            <input id="edGroup" type="text" value="${esc(debt.group || '')}" class="field-input" placeholder="Ej. BBVA, Nu, Préstamo..." required />
+            ${renderGroupChipsHTML('edGroupChips', 'edGroup', debt.group)}
           </div>
           <div class="field">
             <label>Nota</label>
@@ -2534,10 +2581,11 @@
           </div>
         </form>
       `);
+      bindGroupChips('edGroupChips', 'edGroup');
       $('edDebtForm').addEventListener('submit', (e) => {
         e.preventDefault();
         debt.name = $('edName').value.trim() || debt.name;
-        debt.group = $('edGroup').value;
+        debt.group = $('edGroup').value.trim() || debt.group || 'Otros';
         debt.note = $('edNote').value.trim();
         const newAmt = parseFloat($('edNewAmt').value);
         if (!isNaN(newAmt) && newAmt > 0) {
