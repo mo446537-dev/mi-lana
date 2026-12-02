@@ -1,6 +1,6 @@
 // Mi Lana PWA Service Worker
 // Cambia APP_VERSION cada vez que subas una actualización a GitHub
-const APP_VERSION = '1.0.0';
+const APP_VERSION = '1.0.1';
 const CACHE_NAME = 'mi-lana-cache-' + APP_VERSION;
 
 const PRECACHE_ASSETS = [

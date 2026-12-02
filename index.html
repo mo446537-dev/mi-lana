@@ -155,9 +155,11 @@
     .btn-primary { background: linear-gradient(135deg, #4f46e5, #2563eb); color: #fff; }
     .btn-secondary { background: var(--card-2); color: var(--text); border: 1px solid var(--border); }
     .btn-emerald { background: linear-gradient(135deg, #059669, #10b981); color: #fff; }
+    .btn-amber { background: linear-gradient(135deg, #d97706, #f59e0b); color: #fff; }
+    .btn-violet { background: linear-gradient(135deg, #6d28d9, #8b5cf6); color: #fff; }
     .btn-rose { background: linear-gradient(135deg, #e11d48, #f43f5e); color: #fff; }
     .btn-ghost { background: rgba(255,255,255,0.12); color: #fff; }
-    .btn-sm { padding: 7px 12px; border-radius: 10px; font-size: 12px; font-weight: 700; display: inline-flex; align-items: center; gap: 5px; }
+    .btn-sm { padding: 7px 11px; border-radius: 10px; font-size: 12px; font-weight: 700; display: inline-flex; align-items: center; gap: 5px; }
 
     /* Hero card */
     .hero {
@@ -225,21 +227,35 @@
       box-shadow: var(--shadow);
     }
 
-    /* Alert banner */
+    /* Alert banners */
     .alert-danger {
       background: linear-gradient(135deg, rgba(244,63,94,0.18), rgba(159,18,57,0.22));
       border: 1px solid rgba(244,63,94,0.42);
       border-radius: 16px;
       padding: 12px 14px;
       margin-bottom: 12px;
-      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      display: flex; flex-direction: column; gap: 10px;
     }
+    .alert-danger-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
     .alert-danger .tag {
       display: inline-block; font-size: 10px; font-weight: 800; text-transform: uppercase;
       background: var(--rose); color: #fff; padding: 2px 7px; border-radius: 999px; margin-bottom: 3px;
     }
     .alert-danger h4 { margin: 0; font-size: 14px; }
     .alert-danger p { margin: 2px 0 0; font-size: 12px; color: var(--muted); }
+    .alert-actions { display: flex; gap: 7px; flex-wrap: wrap; }
+
+    .deferred-strip {
+      background: rgba(139,92,246,0.12);
+      border: 1px solid rgba(139,92,246,0.32);
+      border-radius: 14px;
+      padding: 10px 13px;
+      margin-bottom: 12px;
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      font-size: 12.5px;
+    }
+    .deferred-strip strong { color: #c4b5fd; }
+    body.light .deferred-strip strong { color: #6d28d9; }
 
     /* Accounts grid */
     .accounts-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 9px; margin-bottom: 12px; }
@@ -310,7 +326,7 @@
     .tl-amt { font-size: 15px; font-weight: 800; }
     .tl-details { display: none; margin-top: 9px; padding-left: 10px; border-left: 2px solid var(--primary); }
     .tl-details.open { display: block; }
-    .tl-row { display: flex; justify-content: space-between; align-items: center; font-size: 12.5px; padding: 4px 0; gap: 8px; }
+    .tl-row { display: flex; justify-content: space-between; align-items: center; font-size: 12.5px; padding: 5px 0; gap: 8px; flex-wrap: wrap; }
 
     /* KPI grid */
     .kpi-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 9px; }
@@ -321,6 +337,8 @@
     .text-amber { color: var(--amber); }
     .text-rose { color: var(--rose); }
     .text-cyan { color: var(--cyan); }
+    .text-violet { color: #a78bfa; }
+    body.light .text-violet { color: #6d28d9; }
     .text-muted { color: var(--muted); }
 
     /* Progress bar */
@@ -337,14 +355,22 @@
       background: var(--card); border: 1px solid var(--border);
       border-radius: 16px; padding: 13px; margin-bottom: 9px;
     }
+    .debt-card.is-deferred {
+      border-color: rgba(139,92,246,0.38);
+      background: linear-gradient(155deg, var(--card), rgba(139,92,246,0.06));
+    }
     .debt-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
     .debt-name { font-size: 14.5px; font-weight: 800; }
     .debt-note { font-size: 11.5px; color: var(--muted); margin-top: 2px; }
     .debt-rem { font-size: 16px; font-weight: 800; text-align: right; white-space: nowrap; }
-    .debt-meta-row { display: flex; justify-content: space-between; font-size: 11.5px; color: var(--muted); margin-top: 6px; }
-    .debt-actions { display: flex; gap: 7px; margin-top: 10px; flex-wrap: wrap; }
-    .pill-ok { background: rgba(16,185,129,0.16); color: var(--emerald); font-size: 11px; font-weight: 800; padding: 3px 8px; border-radius: 999px; }
-    .pill-red { background: rgba(244,63,94,0.18); color: var(--rose); font-size: 11px; font-weight: 800; padding: 3px 8px; border-radius: 999px; }
+    .debt-badges { display: flex; gap: 5px; flex-wrap: wrap; margin-top: 6px; }
+    .debt-meta-row { display: flex; justify-content: space-between; font-size: 11.5px; color: var(--muted); margin-top: 6px; gap: 8px; flex-wrap: wrap; }
+    .debt-actions { display: flex; gap: 6px; margin-top: 10px; flex-wrap: wrap; }
+    .pill-ok { background: rgba(16,185,129,0.16); color: var(--emerald); font-size: 11px; font-weight: 800; padding: 3px 8px; border-radius: 999px; display: inline-flex; align-items: center; gap: 4px; }
+    .pill-red { background: rgba(244,63,94,0.18); color: var(--rose); font-size: 11px; font-weight: 800; padding: 3px 8px; border-radius: 999px; display: inline-flex; align-items: center; gap: 4px; }
+    .pill-amber { background: rgba(245,158,11,0.18); color: var(--amber); font-size: 11px; font-weight: 800; padding: 3px 8px; border-radius: 999px; display: inline-flex; align-items: center; gap: 4px; }
+    .pill-violet { background: rgba(139,92,246,0.20); color: #c4b5fd; font-size: 11px; font-weight: 800; padding: 3px 8px; border-radius: 999px; display: inline-flex; align-items: center; gap: 4px; }
+    body.light .pill-violet { color: #6d28d9; }
 
     /* Filters & History */
     .filter-row { display: flex; gap: 7px; overflow-x: auto; padding-bottom: 6px; margin-bottom: 10px; scrollbar-width: none; }
@@ -375,6 +401,29 @@
     .tx-sub { font-size: 11.5px; color: var(--muted); }
     .tx-right { text-align: right; }
     .tx-amt { font-size: 14.5px; font-weight: 800; }
+
+    /* Segmented tabs inside modals */
+    .seg-tabs {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 6px;
+      background: var(--card-2); padding: 4px; border-radius: 13px;
+      border: 1px solid var(--border); margin-bottom: 12px;
+    }
+    .seg-btn {
+      padding: 8px 6px; border-radius: 9px; font-size: 12px; font-weight: 800;
+      color: var(--muted); text-align: center; transition: background 0.15s, color 0.15s;
+    }
+    .seg-btn.active { background: var(--primary); color: #fff; }
+    .preview-box {
+      background: var(--card-2); border: 1px solid var(--border);
+      border-radius: 13px; padding: 10px 12px; margin-bottom: 12px;
+      font-size: 12.5px;
+    }
+    .preview-row { display: flex; justify-content: space-between; padding: 2px 0; }
+    .info-box {
+      background: rgba(139,92,246,0.12); border: 1px solid rgba(139,92,246,0.32);
+      border-radius: 12px; padding: 10px 12px; font-size: 12.5px; margin-bottom: 11px;
+      color: var(--text);
+    }
 
     /* Charts */
     .chart-scroll { overflow-x: auto; padding-bottom: 6px; }
@@ -511,7 +560,7 @@
       </div>
     </header>
 
-    <!-- First-run Onboarding (shown only when localStorage is empty) -->
+    <!-- First-run Onboarding -->
     <section id="onboardingScreen" class="hidden">
       <div class="onboarding-card">
         <div style="font-size:44px;">💰</div>
@@ -551,6 +600,7 @@
         </div>
 
         <div id="overdueContainer"></div>
+        <div id="deferredStripContainer"></div>
 
         <div class="sec-head">
           <span class="sec-title">Mis Cuentas</span>
@@ -588,6 +638,7 @@
             <div>
               <div class="kpi-label">DEUDA TOTAL RESTANTE</div>
               <div id="debtsTotalRem" style="font-size:26px;font-weight:800;">$0.00</div>
+              <div id="debtsDeferredNote" class="sec-sub"></div>
             </div>
             <div style="text-align:right;">
               <div class="kpi-label">YA PAGADO</div>
@@ -612,13 +663,14 @@
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
             <div>
               <div class="sec-title">Proyección mensual</div>
-              <div class="sec-sub">Compromisos pendientes mes a mes</div>
+              <div class="sec-sub">Compromisos activos mes a mes</div>
             </div>
             <span id="projMonthsBadge" class="pill-ok">0 meses</span>
           </div>
           <div class="chart-scroll" id="projChartWrap"></div>
         </div>
         <div id="projAccordion"></div>
+        <div id="projDeferredBox"></div>
       </section>
 
       <!-- VIEW 4: HISTORIAL -->
@@ -706,7 +758,7 @@
   (function() {
     'use strict';
 
-    const APP_VERSION = '1.0.0';
+    const APP_VERSION = '1.0.1';
     const STORAGE_KEY = 'mi_lana_pwa_data_v5';
     const MONTH_ES = ['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
     const MONTH_FULL_ES = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
@@ -734,6 +786,22 @@
     function parseISO(iso) {
       const [y, m, d] = (iso || todayISO()).split('-').map(Number);
       return new Date(y, (m || 1) - 1, d || 1);
+    }
+    function toISO(d) {
+      return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+    }
+    function addDaysISO(iso, days) {
+      const d = parseISO(iso);
+      d.setDate(d.getDate() + days);
+      return toISO(d);
+    }
+    function addMonthsISO(iso, months) {
+      const d = parseISO(iso);
+      const day = d.getDate();
+      const target = new Date(d.getFullYear(), d.getMonth() + months, 1);
+      const maxDay = new Date(target.getFullYear(), target.getMonth() + 1, 0).getDate();
+      target.setDate(Math.min(day, maxDay));
+      return toISO(target);
     }
     function diffDays(targetISO, fromISO) {
       const a = parseISO(targetISO);
@@ -825,10 +893,19 @@
       (state.debts || []).forEach(debt => {
         (debt.schedule || []).forEach(item => {
           const remaining = round2(Math.max(0, Number(item.amount) - Number(item.paid || 0)));
-          list.push({ debt, item, remaining });
+          list.push({ debt, item, remaining, deferred: !!item.deferred });
         });
       });
       return list;
+    }
+
+    function getItemInterestTotal(item) {
+      if (!Array.isArray(item.adjustments)) return 0;
+      return round2(item.adjustments.filter(a => a.type === 'interest' && a.delta > 0).reduce((s, a) => s + Number(a.delta || 0), 0));
+    }
+
+    function getDebtInterestTotal(debt) {
+      return round2((debt.schedule || []).reduce((s, i) => s + getItemInterestTotal(i), 0));
     }
 
     function getAccountById(id) {
@@ -842,16 +919,16 @@
       return round2((state.accounts || []).filter(a => a.protected).reduce((s, a) => s + Number(a.balance || 0), 0));
     }
 
-    // Alerts & Notifications
+    // Alerts & Notifications (ignores deferred/paused items)
     function computeActiveAlerts() {
       if (!state) return [];
       const today = todayISO();
       const leadDays = (state.settings.notifications && state.settings.notifications.leadDays) || [7, 3, 1, 0];
       const maxLead = Math.max(0, ...leadDays);
-      const unpaid = getAllScheduleItems().filter(x => x.remaining > 0.005);
+      const unpaidActive = getAllScheduleItems().filter(x => x.remaining > 0.005 && !x.deferred);
       const alerts = [];
 
-      unpaid.forEach(({ debt, item, remaining }) => {
+      unpaidActive.forEach(({ debt, item, remaining }) => {
         const d = diffDays(item.dueDate, today);
         if (d < 0) {
           alerts.push({
@@ -880,9 +957,8 @@
         }
       });
 
-      // Also show the very next upcoming payment if none within lead window
       if (!alerts.some(a => a.type !== 'overdue')) {
-        const nextUp = unpaid
+        const nextUp = unpaidActive
           .filter(x => diffDays(x.item.dueDate, today) >= 0)
           .sort((a, b) => a.item.dueDate.localeCompare(b.item.dueDate))[0];
         if (nextUp) {
@@ -950,9 +1026,9 @@
     }
 
     function exportCalendarICS() {
-      const unpaid = getAllScheduleItems().filter(x => x.remaining > 0.005);
+      const unpaid = getAllScheduleItems().filter(x => x.remaining > 0.005 && !x.deferred);
       if (!unpaid.length) {
-        showToast('Sin pendientes', 'No hay pagos pendientes para exportar.', '📅');
+        showToast('Sin pendientes activos', 'No hay pagos activos con fecha para exportar.', '📅');
         return;
       }
       const hourStr = (state.settings.notifications.hour || '09:00').replace(':', '') + '00';
@@ -1052,24 +1128,47 @@
 
       const today = todayISO();
       const allItems = getAllScheduleItems();
-      const unpaid = allItems.filter(x => x.remaining > 0.005);
+      const unpaidAll = allItems.filter(x => x.remaining > 0.005);
+      const unpaidActive = unpaidAll.filter(x => !x.deferred);
+      const unpaidDeferred = unpaidAll.filter(x => x.deferred);
 
-      // Overdue banner
-      const overdue = unpaid.filter(x => diffDays(x.item.dueDate, today) < 0);
+      // Overdue banner (active only)
+      const overdue = unpaidActive
+        .filter(x => diffDays(x.item.dueDate, today) < 0)
+        .sort((a, b) => a.item.dueDate.localeCompare(b.item.dueDate));
       const ovTotal = round2(overdue.reduce((s, x) => s + x.remaining, 0));
+
       if (overdue.length > 0) {
         const firstOv = overdue[0];
         $('overdueContainer').innerHTML = `
           <div class="alert-danger">
-            <div>
-              <span class="tag">Vencido · Prioridad</span>
-              <h4>${esc(overdue.length === 1 ? firstOv.debt.name : `${overdue.length} pagos vencidos`)}</h4>
-              <p>${fmt(ovTotal)} pendientes · venció ${fmtShortDate(firstOv.item.dueDate)}</p>
+            <div class="alert-danger-top">
+              <div>
+                <span class="tag">Vencido · Prioridad</span>
+                <h4>${esc(overdue.length === 1 ? firstOv.debt.name : `${overdue.length} pagos vencidos`)}</h4>
+                <p>${fmt(ovTotal)} pendientes · venció ${fmtShortDate(firstOv.item.dueDate)}</p>
+              </div>
             </div>
-            <button type="button" class="btn-sm btn-rose" onclick="window.ML.openPayDebt('${firstOv.debt.id}','${firstOv.item.id}')">Abonar</button>
+            <div class="alert-actions">
+              <button type="button" class="btn-sm btn-rose" onclick="window.ML.openPayDebt('${firstOv.debt.id}','${firstOv.item.id}')">Abonar</button>
+              <button type="button" class="btn-sm btn-violet" onclick="window.ML.openDeferDebt('${firstOv.debt.id}','${firstOv.item.id}')">⏸️ Aplazar</button>
+              <button type="button" class="btn-sm btn-secondary" onclick="window.ML.openAdjustDebt('${firstOv.debt.id}','${firstOv.item.id}')">📈 + Interés</button>
+            </div>
           </div>`;
       } else {
         $('overdueContainer').innerHTML = '';
+      }
+
+      // Compact deferred strip (if any paused debts exist)
+      const defTotal = round2(unpaidDeferred.reduce((s, x) => s + x.remaining, 0));
+      if (unpaidDeferred.length > 0) {
+        $('deferredStripContainer').innerHTML = `
+          <div class="deferred-strip">
+            <div>⏸️ <strong>${unpaidDeferred.length} pago${unpaidDeferred.length===1?'':'s'} aplazado${unpaidDeferred.length===1?'':'s'}</strong> (${fmt(defTotal)})</div>
+            <button type="button" class="sec-link" style="color:#c4b5fd;" onclick="window.ML.goDeferred()">Ver →</button>
+          </div>`;
+      } else {
+        $('deferredStripContainer').innerHTML = '';
       }
 
       // Accounts Grid
@@ -1084,8 +1183,8 @@
         </button>
       `).join('');
 
-      // Spotlight: next upcoming payment (dueDate >= today)
-      const upcoming = unpaid
+      // Spotlight: next upcoming active payment (dueDate >= today && !deferred)
+      const upcoming = unpaidActive
         .filter(x => diffDays(x.item.dueDate, today) >= 0)
         .sort((a, b) => a.item.dueDate.localeCompare(b.item.dueDate));
 
@@ -1113,14 +1212,17 @@
               <span class="cov-badge ${covered ? 'cov-ok' : 'cov-warn'}">
                 ${covered ? '✓ Cubierto con disponible' : `Te faltan ${fmt(shortage)} en disponible`}
               </span>
-              <button type="button" class="btn-sm btn-primary" onclick="window.ML.openPayDebt('${primary.debt.id}','${primary.item.id}')">Abonar ahora</button>
+              <div style="display:flex;gap:6px;">
+                <button type="button" class="btn-sm btn-secondary" onclick="window.ML.openDeferDebt('${primary.debt.id}','${primary.item.id}')">⏸️ Aplazar</button>
+                <button type="button" class="btn-sm btn-primary" onclick="window.ML.openPayDebt('${primary.debt.id}','${primary.item.id}')">Abonar</button>
+              </div>
             </div>
           </div>`;
       } else {
-        $('spotlightContainer').innerHTML = `<div class="card empty-msg">🎉 ¡No tienes pagos próximos pendientes!</div>`;
+        $('spotlightContainer').innerHTML = `<div class="card empty-msg">🎉 ¡No tienes pagos próximos activos pendientes!</div>`;
       }
 
-      // Upcoming Timeline grouped by date (next 6 dates)
+      // Upcoming Timeline grouped by date (next 6 dates, active only)
       const byDate = {};
       upcoming.forEach(x => {
         if (!byDate[x.item.dueDate]) byDate[x.item.dueDate] = [];
@@ -1128,7 +1230,7 @@
       });
       const dates = Object.keys(byDate).sort().slice(0, 6);
       if (dates.length === 0) {
-        $('timelineContainer').innerHTML = `<div class="empty-msg" style="padding:12px 0;">Sin próximos vencimientos registrados.</div>`;
+        $('timelineContainer').innerHTML = `<div class="empty-msg" style="padding:12px 0;">Sin próximos vencimientos activos.</div>`;
       } else {
         $('timelineContainer').innerHTML = dates.map((dt, idx) => {
           const items = byDate[dt];
@@ -1148,9 +1250,10 @@
                 ${items.map(x => `
                   <div class="tl-row">
                     <span>${esc(x.debt.name)}</span>
-                    <span style="display:flex;align-items:center;gap:8px;font-weight:700;">
+                    <span style="display:flex;align-items:center;gap:5px;font-weight:700;">
                       ${fmt(x.remaining)}
-                      <button type="button" class="btn-sm btn-secondary" style="padding:3px 8px;font-size:11px;" onclick="window.ML.openPayDebt('${x.debt.id}','${x.item.id}')">Pagar</button>
+                      <button type="button" class="btn-sm btn-secondary" style="padding:3px 7px;font-size:11px;" onclick="window.ML.openDeferDebt('${x.debt.id}','${x.item.id}')">⏸️</button>
+                      <button type="button" class="btn-sm btn-primary" style="padding:3px 8px;font-size:11px;" onclick="window.ML.openPayDebt('${x.debt.id}','${x.item.id}')">Pagar</button>
                     </span>
                   </div>
                 `).join('')}
@@ -1162,9 +1265,9 @@
       // Current month summary
       const curYM = today.slice(0, 7);
       const monthItems = allItems.filter(x => x.item.month === curYM);
-      const monthPending = round2(monthItems.reduce((s, x) => s + x.remaining, 0));
+      const monthPending = round2(monthItems.filter(x => !x.deferred).reduce((s, x) => s + x.remaining, 0));
       const monthPaid = round2(monthItems.reduce((s, x) => s + Number(x.item.paid || 0), 0));
-      const totalRemAll = round2(unpaid.reduce((s, x) => s + x.remaining, 0));
+      const totalRemAll = round2(unpaidAll.reduce((s, x) => s + x.remaining, 0));
 
       $('monthSummaryTitle').textContent = `Resumen de ${fmtMonthLabel(curYM)}`;
       $('monthPaidBadge').textContent = `Pagado: ${fmt(monthPaid)}`;
@@ -1178,8 +1281,8 @@
           <div class="kpi-val text-emerald">${fmt(monthPaid)}</div>
         </div>
         <div class="kpi-box">
-          <div class="kpi-label">Mes + atrasos</div>
-          <div class="kpi-val text-rose">${fmt(round2(monthPending + ovTotal))}</div>
+          <div class="kpi-label">${ovTotal > 0 ? 'Mes + atrasos' : 'Aplazado sin fecha'}</div>
+          <div class="kpi-val ${ovTotal > 0 ? 'text-rose' : 'text-violet'}">${fmt(ovTotal > 0 ? round2(monthPending + ovTotal) : defTotal)}</div>
         </div>
         <div class="kpi-box">
           <div class="kpi-label">Deuda total restante</div>
@@ -1192,22 +1295,31 @@
       const totalAmt = round2(allItems.reduce((s, x) => s + Number(x.item.amount), 0));
       const totalPaid = round2(allItems.reduce((s, x) => s + Number(x.item.paid || 0), 0));
       const totalRem = round2(allItems.reduce((s, x) => s + x.remaining, 0));
+      const defItems = allItems.filter(x => x.deferred && x.remaining > 0.005);
+      const defTotal = round2(defItems.reduce((s, x) => s + x.remaining, 0));
       const pct = totalAmt > 0 ? Math.min(100, Math.round((totalPaid / totalAmt) * 100)) : 100;
 
       $('debtsTotalRem').textContent = fmt(totalRem);
       $('debtsTotalPaid').textContent = fmt(totalPaid);
       $('debtsOverallBar').style.width = pct + '%';
+      $('debtsDeferredNote').textContent = defTotal > 0
+        ? `Incluye ${fmt(defTotal)} aplazado${defItems.length===1?'':'s'} (${defItems.length})`
+        : '';
 
-      const groupsPresent = ['Todas', ...Array.from(new Set(state.debts.map(d => d.group)))];
+      const baseGroups = Array.from(new Set(state.debts.map(d => d.group)));
+      const groupsPresent = ['Todas', ...(defItems.length ? ['⏸️ Aplazadas'] : []), ...baseGroups];
       if (!groupsPresent.includes(selectedDebtGroup)) selectedDebtGroup = 'Todas';
 
       $('debtGroupFilters').innerHTML = groupsPresent.map(g => `
         <button type="button" class="chip ${selectedDebtGroup === g ? 'active' : ''}" onclick="window.ML.setDebtGroup('${esc(g)}')">${esc(g)}</button>
       `).join('');
 
-      const filtered = selectedDebtGroup === 'Todas'
-        ? state.debts
-        : state.debts.filter(d => d.group === selectedDebtGroup);
+      let filtered = state.debts;
+      if (selectedDebtGroup === '⏸️ Aplazadas') {
+        filtered = state.debts.filter(d => d.schedule.some(i => i.deferred && (i.amount - (i.paid||0)) > 0.005));
+      } else if (selectedDebtGroup !== 'Todas') {
+        filtered = state.debts.filter(d => d.group === selectedDebtGroup);
+      }
 
       if (!filtered.length) {
         $('debtsList').innerHTML = `<div class="card empty-msg">No hay deudas en esta categoría.</div>`;
@@ -1234,12 +1346,18 @@
             const dPaid = round2(d.schedule.reduce((s, i) => s + Number(i.paid || 0), 0));
             const dRem = round2(Math.max(0, dTot - dPaid));
             const dPct = dTot > 0 ? Math.min(100, Math.round((dPaid / dTot) * 100)) : 100;
-            const nextUnpaid = d.schedule.find(i => (i.amount - (i.paid||0)) > 0.005);
-            const isOverdue = nextUnpaid && diffDays(nextUnpaid.dueDate, today) < 0;
+            const unpaidList = d.schedule.filter(i => (i.amount - (i.paid||0)) > 0.005);
+            const activeUnpaid = unpaidList.filter(i => !i.deferred);
+            const deferredUnpaid = unpaidList.filter(i => i.deferred);
+            const targetItem = activeUnpaid[0] || deferredUnpaid[0] || null;
+            const allDeferred = unpaidList.length > 0 && activeUnpaid.length === 0;
+            const isOverdue = activeUnpaid[0] && diffDays(activeUnpaid[0].dueDate, today) < 0;
             const paidCount = d.schedule.filter(i => (i.amount - (i.paid||0)) <= 0.005).length;
+            const interestTot = getDebtInterestTotal(d);
+            const wasRescheduled = targetItem && targetItem.originalDueDate && targetItem.originalDueDate !== targetItem.dueDate;
 
             return `
-              <div class="debt-card">
+              <div class="debt-card ${allDeferred ? 'is-deferred' : ''}">
                 <div class="debt-top">
                   <div style="min-width:0;">
                     <div class="debt-name">${esc(d.name)}</div>
@@ -1247,18 +1365,30 @@
                   </div>
                   <div class="debt-rem">
                     ${dRem <= 0.005 ? '<span class="pill-ok">Al corriente</span>' : fmt(dRem)}
-                    ${isOverdue ? '<div style="margin-top:4px;"><span class="pill-red">Vencido</span></div>' : ''}
                   </div>
                 </div>
+                <div class="debt-badges">
+                  ${isOverdue ? '<span class="pill-red">Vencido</span>' : ''}
+                  ${allDeferred ? '<span class="pill-violet">⏸️ Aplazada sin fecha</span>' : (deferredUnpaid.length ? `<span class="pill-violet">⏸️ ${deferredUnpaid.length} aplazada${deferredUnpaid.length===1?'':'s'}</span>` : '')}
+                  ${wasRescheduled ? `<span class="pill-violet">📅 Movida (orig. ${fmtShortDate(targetItem.originalDueDate)})</span>` : ''}
+                  ${interestTot > 0 ? `<span class="pill-amber">📈 +${fmt(interestTot)} interés</span>` : ''}
+                </div>
+                ${allDeferred && targetItem && targetItem.deferredNote ? `<div class="debt-note" style="margin-top:5px;color:#c4b5fd;">Nota: ${esc(targetItem.deferredNote)}</div>` : ''}
                 <div class="pbar"><div class="pbar-fill" style="width:${dPct}%"></div></div>
                 <div class="debt-meta-row">
                   <span>Pagado: ${fmt(dPaid)} (${paidCount}/${d.schedule.length})</span>
-                  <span>${nextUnpaid ? `Próx: ${fmtShortDate(nextUnpaid.dueDate)} (${fmt(round2(nextUnpaid.amount - (nextUnpaid.paid||0)))})` : 'Liquidado'}</span>
+                  <span>${activeUnpaid[0]
+                    ? `Próx: ${fmtShortDate(activeUnpaid[0].dueDate)} (${fmt(round2(activeUnpaid[0].amount - (activeUnpaid[0].paid||0)))})`
+                    : (allDeferred ? 'En pausa · Sin fecha límite' : 'Liquidado')}</span>
                 </div>
                 <div class="debt-actions">
-                  ${nextUnpaid ? `<button type="button" class="btn-sm btn-primary" onclick="window.ML.openPayDebt('${d.id}','${nextUnpaid.id}')">Abonar / Pagar</button>` : ''}
-                  ${d.group === 'Dinero Plus' ? `<button type="button" class="btn-sm btn-emerald" onclick="window.ML.openAddCharge('${d.id}')">+ Agregar cargo</button>` : ''}
-                  <button type="button" class="btn-sm btn-secondary" onclick="window.ML.openDebtDetail('${d.id}')">Calendario (${d.schedule.length})</button>
+                  ${targetItem ? `<button type="button" class="btn-sm btn-primary" onclick="window.ML.openPayDebt('${d.id}','${targetItem.id}')">Abonar</button>` : ''}
+                  ${targetItem ? (targetItem.deferred
+                    ? `<button type="button" class="btn-sm btn-violet" onclick="window.ML.openDeferDebt('${d.id}','${targetItem.id}')">▶ Reactivar</button>`
+                    : `<button type="button" class="btn-sm btn-secondary" onclick="window.ML.openDeferDebt('${d.id}','${targetItem.id}')">⏸️ Aplazar</button>`) : ''}
+                  ${targetItem ? `<button type="button" class="btn-sm btn-secondary" onclick="window.ML.openAdjustDebt('${d.id}','${targetItem.id}')">📈 Interés / Monto</button>` : ''}
+                  ${d.group === 'Dinero Plus' ? `<button type="button" class="btn-sm btn-emerald" onclick="window.ML.openAddCharge('${d.id}')">+ Cargo</button>` : ''}
+                  <button type="button" class="btn-sm btn-secondary" onclick="window.ML.openDebtDetail('${d.id}')">Cuotas (${d.schedule.length})</button>
                   <button type="button" class="btn-sm btn-secondary" onclick="window.ML.openEditDebt('${d.id}')">Editar</button>
                 </div>
               </div>`;
@@ -1268,13 +1398,14 @@
     }
 
     function renderProjection() {
-      const unpaid = getAllScheduleItems().filter(x => x.remaining > 0.005);
+      const unpaidAll = getAllScheduleItems().filter(x => x.remaining > 0.005);
+      const unpaidActive = unpaidAll.filter(x => !x.deferred);
+      const unpaidDeferred = unpaidAll.filter(x => x.deferred);
       const byMonth = {};
       const debtLastMonth = {};
 
-      // Track last unpaid month per debt to show which debts finish each month
       state.debts.forEach(d => {
-        const u = d.schedule.filter(i => (i.amount - (i.paid||0)) > 0.005);
+        const u = d.schedule.filter(i => !i.deferred && (i.amount - (i.paid||0)) > 0.005);
         if (u.length) {
           const last = u.map(i => i.month).sort().slice(-1)[0];
           if (!debtLastMonth[last]) debtLastMonth[last] = [];
@@ -1282,7 +1413,7 @@
         }
       });
 
-      unpaid.forEach(x => {
+      unpaidActive.forEach(x => {
         if (!byMonth[x.item.month]) byMonth[x.item.month] = { total: 0, items: [] };
         byMonth[x.item.month].total = round2(byMonth[x.item.month].total + x.remaining);
         byMonth[x.item.month].items.push(x);
@@ -1292,64 +1423,91 @@
       $('projMonthsBadge').textContent = `${months.length} meses`;
 
       if (!months.length) {
-        $('projChartWrap').innerHTML = `<div class="empty-msg">Sin compromisos futuros pendientes.</div>`;
+        $('projChartWrap').innerHTML = `<div class="empty-msg">Sin compromisos activos con fecha programada.</div>`;
         $('projAccordion').innerHTML = '';
-        return;
+      } else {
+        const maxVal = Math.max(...months.map(m => byMonth[m].total), 1);
+        const barW = 42, gap = 12, padL = 10, padT = 24, padB = 34, chartH = 140;
+        const svgW = Math.max(320, padL * 2 + months.length * (barW + gap));
+        const todayYM = todayISO().slice(0, 7);
+
+        const bars = months.map((m, i) => {
+          const val = byMonth[m].total;
+          const h = Math.max(8, Math.round((val / maxVal) * chartH));
+          const x = padL + i * (barW + gap);
+          const y = padT + (chartH - h);
+          const isPast = m < todayYM;
+          const isCur = m === todayYM;
+          const fill = isPast ? '#f43f5e' : (isCur ? '#f59e0b' : '#6366f1');
+          const label = MONTH_ES[Number(m.slice(5)) - 1] + ' ' + m.slice(2, 4);
+          const shortVal = val >= 1000 ? '$' + (val / 1000).toFixed(1) + 'k' : '$' + Math.round(val);
+          return `
+            <g style="cursor:pointer" onclick="document.getElementById('pm_${m}').scrollIntoView({behavior:'smooth',block:'center'});document.getElementById('pmd_${m}').classList.add('open');">
+              <rect x="${x}" y="${y}" width="${barW}" height="${h}" rx="8" fill="${fill}" opacity="0.92"/>
+              <text x="${x + barW/2}" y="${y - 6}" text-anchor="middle" fill="currentColor" font-size="10" font-weight="700" opacity="0.9">${shortVal}</text>
+              <text x="${x + barW/2}" y="${padT + chartH + 18}" text-anchor="middle" fill="currentColor" font-size="10" opacity="0.7">${label}</text>
+            </g>`;
+        }).join('');
+
+        $('projChartWrap').innerHTML = `<svg width="${svgW}" height="${padT + chartH + padB}" viewBox="0 0 ${svgW} ${padT + chartH + padB}">${bars}</svg>`;
+
+        $('projAccordion').innerHTML = months.map(m => {
+          const info = byMonth[m];
+          const finishing = debtLastMonth[m] || [];
+          const isPast = m < todayYM;
+          return `
+            <div class="card" id="pm_${m}" style="padding:12px 14px;">
+              <button type="button" class="tl-head" onclick="document.getElementById('pmd_${m}').classList.toggle('open')">
+                <div class="tl-body">
+                  <div class="tl-title" style="display:flex;align-items:center;gap:6px;">
+                    ${fmtMonthLabel(m)}
+                    ${isPast ? '<span class="pill-red">Atrasado</span>' : ''}
+                  </div>
+                  <div class="tl-sub">${info.items.length} pago${info.items.length===1?'':'s'}${finishing.length ? ` · 🎉 Terminan ${finishing.length}` : ''}</div>
+                </div>
+                <div class="tl-amt ${isPast ? 'text-rose' : ''}">${fmt(info.total)}</div>
+              </button>
+              <div id="pmd_${m}" class="tl-details">
+                ${finishing.length ? `<div style="font-size:11.5px;color:var(--emerald);font-weight:700;margin-bottom:6px;">🎉 Terminan este mes: ${esc(finishing.join(', '))}</div>` : ''}
+                ${info.items.sort((a,b)=>a.item.dueDate.localeCompare(b.item.dueDate)).map(x => `
+                  <div class="tl-row">
+                    <span>${fmtShortDate(x.item.dueDate)} · ${esc(x.debt.name)}${x.item.originalDueDate ? ' <span class="pill-violet" style="font-size:10px;padding:1px 6px;">Movida</span>' : ''}</span>
+                    <span style="font-weight:700;">${fmt(x.remaining)}</span>
+                  </div>
+                `).join('')}
+              </div>
+            </div>`;
+        }).join('');
       }
 
-      // Interactive SVG bar chart
-      const maxVal = Math.max(...months.map(m => byMonth[m].total), 1);
-      const barW = 42, gap = 12, padL = 10, padT = 24, padB = 34, chartH = 140;
-      const svgW = Math.max(320, padL * 2 + months.length * (barW + gap));
-      const todayYM = todayISO().slice(0, 7);
-
-      const bars = months.map((m, i) => {
-        const val = byMonth[m].total;
-        const h = Math.max(8, Math.round((val / maxVal) * chartH));
-        const x = padL + i * (barW + gap);
-        const y = padT + (chartH - h);
-        const isPast = m < todayYM;
-        const isCur = m === todayYM;
-        const fill = isPast ? '#f43f5e' : (isCur ? '#f59e0b' : '#6366f1');
-        const label = MONTH_ES[Number(m.slice(5)) - 1] + ' ' + m.slice(2, 4);
-        const shortVal = val >= 1000 ? '$' + (val / 1000).toFixed(1) + 'k' : '$' + Math.round(val);
-        return `
-          <g style="cursor:pointer" onclick="document.getElementById('pm_${m}').scrollIntoView({behavior:'smooth',block:'center'});document.getElementById('pmd_${m}').classList.add('open');">
-            <rect x="${x}" y="${y}" width="${barW}" height="${h}" rx="8" fill="${fill}" opacity="0.92"/>
-            <text x="${x + barW/2}" y="${y - 6}" text-anchor="middle" fill="currentColor" font-size="10" font-weight="700" opacity="0.9">${shortVal}</text>
-            <text x="${x + barW/2}" y="${padT + chartH + 18}" text-anchor="middle" fill="currentColor" font-size="10" opacity="0.7">${label}</text>
-          </g>`;
-      }).join('');
-
-      $('projChartWrap').innerHTML = `<svg width="${svgW}" height="${padT + chartH + padB}" viewBox="0 0 ${svgW} ${padT + chartH + padB}">${bars}</svg>`;
-
-      $('projAccordion').innerHTML = months.map(m => {
-        const info = byMonth[m];
-        const finishing = debtLastMonth[m] || [];
-        const isPast = m < todayYM;
-        return `
-          <div class="card" id="pm_${m}" style="padding:12px 14px;">
-            <button type="button" class="tl-head" onclick="document.getElementById('pmd_${m}').classList.toggle('open')">
-              <div class="tl-body">
-                <div class="tl-title" style="display:flex;align-items:center;gap:6px;">
-                  ${fmtMonthLabel(m)}
-                  ${isPast ? '<span class="pill-red">Atrasado</span>' : ''}
-                </div>
-                <div class="tl-sub">${info.items.length} pago${info.items.length===1?'':'s'}${finishing.length ? ` · 🎉 Terminan ${finishing.length}` : ''}</div>
+      // Deferred without fixed date card
+      if (unpaidDeferred.length > 0) {
+        const defTot = round2(unpaidDeferred.reduce((s, x) => s + x.remaining, 0));
+        $('projDeferredBox').innerHTML = `
+          <div class="card" style="border-color:rgba(139,92,246,0.38);">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+              <div>
+                <div class="sec-title">⏸️ Aplazadas sin fecha fija</div>
+                <div class="sec-sub">No aparecen en las barras hasta que les pongas fecha</div>
               </div>
-              <div class="tl-amt ${isPast ? 'text-rose' : ''}">${fmt(info.total)}</div>
-            </button>
-            <div id="pmd_${m}" class="tl-details">
-              ${finishing.length ? `<div style="font-size:11.5px;color:var(--emerald);font-weight:700;margin-bottom:6px;">🎉 Terminan este mes: ${esc(finishing.join(', '))}</div>` : ''}
-              ${info.items.sort((a,b)=>a.item.dueDate.localeCompare(b.item.dueDate)).map(x => `
-                <div class="tl-row">
-                  <span>${fmtShortDate(x.item.dueDate)} · ${esc(x.debt.name)}</span>
-                  <span style="font-weight:700;">${fmt(x.remaining)}</span>
-                </div>
-              `).join('')}
+              <strong class="text-violet">${fmt(defTot)}</strong>
             </div>
+            ${unpaidDeferred.map(x => `
+              <div class="tl-row" style="border-top:1px solid var(--border);padding-top:7px;margin-top:4px;">
+                <div>
+                  <div style="font-weight:700;">${esc(x.debt.name)}</div>
+                  <div class="sec-sub">${esc(x.item.label)}${x.item.deferredNote ? ' · ' + esc(x.item.deferredNote) : ''}</div>
+                </div>
+                <div style="display:flex;align-items:center;gap:6px;">
+                  <strong>${fmt(x.remaining)}</strong>
+                  <button type="button" class="btn-sm btn-violet" style="padding:4px 8px;font-size:11px;" onclick="window.ML.openDeferDebt('${x.debt.id}','${x.item.id}')">Fijar fecha</button>
+                </div>
+              </div>
+            `).join('')}
           </div>`;
-      }).join('');
+      } else {
+        $('projDeferredBox').innerHTML = '';
+      }
     }
 
     function renderHistory() {
@@ -1443,7 +1601,6 @@
           <span><strong style="color:#a78bfa;">Intocable:</strong> ${fmt(prot)} (${protPct}%)</span>
         </div>`;
 
-      // Category donut
       const outTxs = state.transactions.filter(t => t.type === 'expense' || t.type === 'debt_payment');
       const byCat = {};
       outTxs.forEach(t => {
@@ -1484,7 +1641,6 @@
           </div>`).join('');
       }
 
-      // Income vs Expense bars
       const sumIn = round2(state.transactions.filter(t => t.type === 'income').reduce((s, t) => s + Number(t.amount || 0), 0));
       const maxIO = Math.max(sumIn, sumOut, 1);
       $('inOutBars').innerHTML = `
@@ -1525,7 +1681,7 @@
       return a ? a.id : (state.accounts[0] ? state.accounts[0].id : 'external');
     }
 
-    // Modal: Add Transaction (Expense / Income / Transfer)
+    // Modal: Add Transaction
     function openTxModal(type) {
       const titles = { expense: 'Nuevo Gasto', income: 'Nuevo Ingreso', transfer: 'Transferir entre cuentas' };
       const defAcc = firstUnprotectedAccountId();
@@ -1775,7 +1931,7 @@
         </div>
         <div class="card" style="background:var(--card-2);margin-bottom:12px;">
           <div style="font-weight:800;font-size:15px;">${esc(debt.name)}</div>
-          <div class="sec-sub">${esc(item.label)} · Límite ${fmtShortDate(item.dueDate)}</div>
+          <div class="sec-sub">${esc(item.label)} · Límite ${fmtShortDate(item.dueDate)}${item.deferred ? ' · ⏸️ Aplazada' : ''}</div>
           <div style="margin-top:6px;font-size:13px;">Restante de esta cuota: <strong class="text-amber">${fmt(rem)}</strong></div>
         </div>
         <form id="payDebtForm">
@@ -1803,7 +1959,13 @@
             <label>Nota opcional</label>
             <input id="pdNote" type="text" class="field-input" placeholder="Ej. Transferencia SPEI, pago en caja..." />
           </div>
-          <button type="submit" class="btn-block btn-emerald">Confirmar pago</button>
+          <div style="display:grid;gap:8px;">
+            <button type="submit" class="btn-block btn-emerald">Confirmar pago</button>
+            <div class="row-2">
+              <button type="button" class="btn-block btn-secondary" style="padding:9px;font-size:12px;" onclick="window.ML.openDeferDebt('${debt.id}','${item.id}')">⏸️ Aplazar</button>
+              <button type="button" class="btn-block btn-secondary" style="padding:9px;font-size:12px;" onclick="window.ML.openAdjustDebt('${debt.id}','${item.id}')">📈 + Interés</button>
+            </div>
+          </div>
         </form>
       `);
 
@@ -1830,6 +1992,9 @@
         item.paid = round2(Math.min(item.amount, Number(item.paid || 0) + amt));
         item.paidDate = date;
         item.paidNote = note || (accId === 'external' ? 'Tarjeta externa' : `Desde ${acc ? acc.name : ''}`);
+        if (round2(item.amount - item.paid) <= 0.005) {
+          item.deferred = false;
+        }
 
         if (acc) acc.balance = round2(acc.balance - amt);
 
@@ -1850,7 +2015,328 @@
       });
     }
 
-    // Modal: Debt Schedule Detail
+    // NEW MODAL: Defer / Postpone or Reactivate Debt Installment
+    function openDeferDebt(debtId, itemId) {
+      const debt = state.debts.find(d => d.id === debtId);
+      if (!debt) return;
+      const itemIdx = debt.schedule.findIndex(i => i.id === itemId);
+      const item = itemIdx >= 0 ? debt.schedule[itemIdx] : debt.schedule.find(i => (i.amount - (i.paid||0)) > 0.005);
+      if (!item) return;
+      const rem = round2(Math.max(0, item.amount - (item.paid || 0)));
+      const today = todayISO();
+      const isOverdue = diffDays(item.dueDate, today) < 0;
+      const hasSubsequentUnpaid = debt.schedule.slice(Math.max(0, itemIdx) + 1).some(i => (i.amount - (i.paid||0)) > 0.005);
+
+      // Default mode: pause if overdue & not yet deferred; date mode if already deferred or upcoming
+      let mode = (!item.deferred && isOverdue) ? 'pause' : 'date';
+      const baseForShift = diffDays(item.dueDate, today) < 0 ? today : item.dueDate;
+      const suggestedDate = addMonthsISO(baseForShift, 1);
+
+      openModal(`
+        <div class="modal-head">
+          <span class="modal-title">${item.deferred ? '▶ Reactivar o reprogramar' : '⏸️ Aplazar pago'}</span>
+          <button type="button" class="btn-sm btn-secondary" onclick="window.ML.closeModal()">✕</button>
+        </div>
+        <div class="card" style="background:var(--card-2);margin-bottom:12px;">
+          <div style="font-weight:800;font-size:15px;">${esc(debt.name)}</div>
+          <div class="sec-sub">${esc(item.label)} · Restante: <strong class="text-amber">${fmt(rem)}</strong></div>
+          <div class="sec-sub" style="margin-top:2px;">Fecha actual: ${fmtShortDate(item.dueDate)}${item.originalDueDate ? ` (original: ${fmtShortDate(item.originalDueDate)})` : ''}</div>
+        </div>
+
+        <div class="seg-tabs">
+          <button type="button" id="segPause" class="seg-btn ${mode==='pause'?'active':''}">⏸️ Sin fecha fija</button>
+          <button type="button" id="segDate" class="seg-btn ${mode==='date'?'active':''}">📅 Nueva fecha</button>
+        </div>
+
+        <form id="deferForm">
+          <div id="deferPausePane" class="${mode==='pause'?'':'hidden'}">
+            <div class="info-box">
+              <strong>Poner en pausa (sin borrar):</strong> La deuda seguirá contando en tu <em>Deuda total restante</em> y podrás verla en <strong>Deudas → ⏸️ Aplazadas</strong>, pero dejará de aparecer como alerta vencida para que veas claramente tu próximo pago real.
+            </div>
+          </div>
+
+          <div id="deferDatePane" class="${mode==='date'?'':'hidden'}">
+            <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px;">
+              <button type="button" class="chip" id="qD7">+7 días</button>
+              <button type="button" class="chip" id="qD15">+15 días</button>
+              <button type="button" class="chip" id="qM1">+1 mes</button>
+              <button type="button" class="chip" id="qM2">+2 meses</button>
+            </div>
+            <div class="field">
+              <label>Nueva fecha de pago</label>
+              <input id="defNewDate" type="date" value="${suggestedDate}" class="field-input" />
+            </div>
+            ${hasSubsequentUnpaid ? `
+              <label style="display:flex;align-items:center;gap:7px;font-size:12.5px;color:var(--muted);margin-bottom:11px;">
+                <input type="checkbox" id="defShiftNext" /> Recorrer también las cuotas siguientes de esta deuda
+              </label>` : ''}
+          </div>
+
+          <div class="field">
+            <label>Motivo / Nota (opcional)</label>
+            <input id="defNote" type="text" value="${esc(item.deferredNote || '')}" class="field-input" placeholder="Ej. Esperando quincena, convenio NU, prioridad otro pago..." />
+          </div>
+
+          <div style="display:grid;gap:8px;">
+            <button type="submit" id="btnDefSubmit" class="btn-block btn-violet">${mode==='pause' ? '⏸️ Aplazar sin fecha fija' : '📅 Guardar nueva fecha'}</button>
+            ${item.deferred ? `<button type="button" id="btnReactivateNow" class="btn-block btn-secondary">▶ Reactivar con su fecha actual (${fmtShortDate(item.dueDate)})</button>` : ''}
+          </div>
+        </form>
+      `);
+
+      const setMode = (m) => {
+        mode = m;
+        $('segPause').classList.toggle('active', m === 'pause');
+        $('segDate').classList.toggle('active', m === 'date');
+        $('deferPausePane').classList.toggle('hidden', m !== 'pause');
+        $('deferDatePane').classList.toggle('hidden', m !== 'date');
+        $('btnDefSubmit').textContent = m === 'pause' ? '⏸️ Aplazar sin fecha fija' : '📅 Guardar nueva fecha';
+      };
+
+      $('segPause').addEventListener('click', () => setMode('pause'));
+      $('segDate').addEventListener('click', () => setMode('date'));
+      $('qD7').addEventListener('click', () => { $('defNewDate').value = addDaysISO(baseForShift, 7); });
+      $('qD15').addEventListener('click', () => { $('defNewDate').value = addDaysISO(baseForShift, 15); });
+      $('qM1').addEventListener('click', () => { $('defNewDate').value = addMonthsISO(baseForShift, 1); });
+      $('qM2').addEventListener('click', () => { $('defNewDate').value = addMonthsISO(baseForShift, 2); });
+
+      const reactBtn = $('btnReactivateNow');
+      if (reactBtn) {
+        reactBtn.addEventListener('click', () => {
+          item.deferred = false;
+          item.deferredNote = null;
+          saveState(); closeModal(); renderAll();
+          showToast('Deuda reactivada', `${debt.name} volvió a tus pagos activos.`, '▶');
+        });
+      }
+
+      $('deferForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const note = $('defNote').value.trim();
+
+        if (mode === 'pause') {
+          item.deferred = true;
+          item.deferredNote = note || 'Aplazada temporalmente';
+          saveState(); closeModal(); renderAll();
+          showToast('Pago aplazado', `${debt.name} en pausa. Ahora verás tu próximo pago real.`, '⏸️');
+          return;
+        }
+
+        const newDate = $('defNewDate').value;
+        if (!newDate) return;
+        const oldDate = item.dueDate;
+        const deltaDays = diffDays(newDate, oldDate);
+
+        if (!item.originalDueDate) item.originalDueDate = oldDate;
+        item.dueDate = newDate;
+        item.month = newDate.slice(0, 7);
+        item.deferred = false;
+        item.deferredNote = note || null;
+
+        const shiftEl = $('defShiftNext');
+        if (shiftEl && shiftEl.checked && deltaDays !== 0 && itemIdx >= 0) {
+          for (let k = itemIdx + 1; k < debt.schedule.length; k++) {
+            const nxt = debt.schedule[k];
+            if ((nxt.amount - (nxt.paid||0)) > 0.005) {
+              if (!nxt.originalDueDate) nxt.originalDueDate = nxt.dueDate;
+              nxt.dueDate = addDaysISO(nxt.dueDate, deltaDays);
+              nxt.month = nxt.dueDate.slice(0, 7);
+            }
+          }
+        }
+
+        saveState(); closeModal(); renderAll();
+        showToast('Fecha actualizada', `${debt.name} reprogramada al ${fmtShortDate(newDate)}.`, '📅');
+      });
+    }
+
+    // NEW MODAL: Adjust Debt Amount / Add Interest
+    function openAdjustDebt(debtId, itemId) {
+      const debt = state.debts.find(d => d.id === debtId);
+      if (!debt) return;
+      const item = debt.schedule.find(i => i.id === itemId) || debt.schedule.find(i => (i.amount - (i.paid||0)) > 0.005);
+      if (!item) return;
+
+      const curPaid = round2(item.paid || 0);
+      const curRem = round2(Math.max(0, item.amount - curPaid));
+      let mode = 'interest'; // 'interest' | 'exact'
+      const adjustments = Array.isArray(item.adjustments) ? item.adjustments : [];
+
+      openModal(`
+        <div class="modal-head">
+          <span class="modal-title">📈 Interés / Modificar monto</span>
+          <button type="button" class="btn-sm btn-secondary" onclick="window.ML.closeModal()">✕</button>
+        </div>
+        <div class="card" style="background:var(--card-2);margin-bottom:12px;">
+          <div style="font-weight:800;font-size:15px;">${esc(debt.name)}</div>
+          <div class="sec-sub">${esc(item.label)} · Total cuota: ${fmt(item.amount)} · Pagado: ${fmt(curPaid)}</div>
+          <div style="margin-top:5px;font-size:13px;">Restante actual: <strong class="text-amber">${fmt(curRem)}</strong></div>
+        </div>
+
+        <div class="seg-tabs">
+          <button type="button" id="adjSegInt" class="seg-btn active">➕ Sumar interés</button>
+          <button type="button" id="adjSegExact" class="seg-btn">✏️ Nuevo saldo exacto</button>
+        </div>
+
+        <form id="adjustForm">
+          <div id="adjIntPane">
+            <div class="row-2">
+              <div class="field">
+                <label>Interés / recargo (MXN)</label>
+                <input id="adjAddAmt" type="number" step="0.01" min="0.01" class="field-input" placeholder="Ej. 350.00" />
+              </div>
+              <div class="field">
+                <label>O calcular por %</label>
+                <input id="adjPct" type="number" step="0.1" min="0" class="field-input" placeholder="Ej. 5%" />
+              </div>
+            </div>
+          </div>
+
+          <div id="adjExactPane" class="hidden">
+            <div class="field">
+              <label>Nuevo saldo restante exacto (MXN)</label>
+              <input id="adjExactRem" type="number" step="0.01" min="0" value="${curRem}" class="field-input" />
+            </div>
+            <label style="display:flex;align-items:center;gap:7px;font-size:12.5px;color:var(--muted);margin-bottom:11px;">
+              <input type="checkbox" id="adjMarkInterest" checked /> Marcar aumento como interés / recargo
+            </label>
+          </div>
+
+          <div class="preview-box" id="adjPreview">
+            <div class="preview-row"><span>Restante actual</span><strong>${fmt(curRem)}</strong></div>
+            <div class="preview-row"><span>Cambio</span><strong id="adjPrevDelta" class="text-amber">$0.00</strong></div>
+            <div class="preview-row" style="border-top:1px solid var(--border);margin-top:4px;padding-top:5px;"><span>Nuevo restante</span><strong id="adjPrevNew" class="text-rose">${fmt(curRem)}</strong></div>
+          </div>
+
+          <div class="row-2">
+            <div class="field">
+              <label>Fecha</label>
+              <input id="adjDate" type="date" value="${todayISO()}" class="field-input" />
+            </div>
+            <div class="field">
+              <label>Motivo / Nota</label>
+              <input id="adjNote" type="text" class="field-input" placeholder="Ej. Interés moratorio" />
+            </div>
+          </div>
+
+          <button type="submit" class="btn-block btn-amber">Aplicar cambio al saldo</button>
+        </form>
+
+        ${adjustments.length ? `
+          <div style="margin-top:14px;border-top:1px solid var(--border);padding-top:10px;">
+            <div style="font-size:12px;font-weight:800;color:var(--muted);margin-bottom:7px;">HISTORIAL DE INTERESES Y AJUSTES</div>
+            <div style="display:grid;gap:6px;">
+              ${adjustments.slice().reverse().map(a => `
+                <div style="display:flex;justify-content:space-between;align-items:center;padding:7px 10px;border-radius:10px;background:var(--card-2);font-size:12px;gap:8px;">
+                  <div>
+                    <div style="font-weight:700;">${a.type==='interest'?'📈 ':'✏️ '}${esc(a.note || (a.type==='interest'?'Interés':'Ajuste manual'))}</div>
+                    <div class="sec-sub">${fmtShortDate(a.date)}</div>
+                  </div>
+                  <div style="display:flex;align-items:center;gap:8px;">
+                    <strong class="${a.delta>=0?'text-rose':'text-emerald'}">${a.delta>=0?'+':''}${fmt(a.delta)}</strong>
+                    <button type="button" class="btn-sm btn-secondary" style="padding:2px 7px;font-size:11px;" title="Deshacer ajuste" onclick="window.ML.undoAdjustment('${debt.id}','${item.id}','${a.id}')">✕</button>
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+          </div>` : ''}
+      `);
+
+      const updatePreview = () => {
+        let delta = 0;
+        if (mode === 'interest') {
+          delta = round2(parseFloat($('adjAddAmt').value) || 0);
+        } else {
+          const targetRem = round2(parseFloat($('adjExactRem').value));
+          delta = isNaN(targetRem) ? 0 : round2(targetRem - curRem);
+        }
+        const newRem = round2(Math.max(0, curRem + delta));
+        $('adjPrevDelta').textContent = (delta >= 0 ? '+' : '') + fmt(delta);
+        $('adjPrevDelta').className = delta > 0 ? 'text-rose' : (delta < 0 ? 'text-emerald' : 'text-amber');
+        $('adjPrevNew').textContent = fmt(newRem);
+      };
+
+      const setMode = (m) => {
+        mode = m;
+        $('adjSegInt').classList.toggle('active', m === 'interest');
+        $('adjSegExact').classList.toggle('active', m === 'exact');
+        $('adjIntPane').classList.toggle('hidden', m !== 'interest');
+        $('adjExactPane').classList.toggle('hidden', m !== 'exact');
+        updatePreview();
+      };
+
+      $('adjSegInt').addEventListener('click', () => setMode('interest'));
+      $('adjSegExact').addEventListener('click', () => setMode('exact'));
+      $('adjPct').addEventListener('input', () => {
+        const pct = parseFloat($('adjPct').value);
+        if (!isNaN(pct) && pct >= 0) {
+          $('adjAddAmt').value = round2(curRem * (pct / 100));
+        }
+        updatePreview();
+      });
+      $('adjAddAmt').addEventListener('input', () => {
+        $('adjPct').value = '';
+        updatePreview();
+      });
+      $('adjExactRem').addEventListener('input', updatePreview);
+
+      $('adjustForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        let delta = 0;
+        let adjType = 'interest';
+
+        if (mode === 'interest') {
+          delta = round2(parseFloat($('adjAddAmt').value) || 0);
+          if (!(delta > 0)) {
+            showToast('Ingresa un monto', 'Escribe el interés o porcentaje a sumar.', '⚠️');
+            return;
+          }
+          adjType = 'interest';
+        } else {
+          const targetRem = round2(parseFloat($('adjExactRem').value));
+          if (isNaN(targetRem) || targetRem < 0) return;
+          delta = round2(targetRem - curRem);
+          if (delta === 0) {
+            closeModal();
+            return;
+          }
+          adjType = (delta > 0 && $('adjMarkInterest').checked) ? 'interest' : 'manual';
+        }
+
+        const date = $('adjDate').value || todayISO();
+        const note = $('adjNote').value.trim() || (adjType === 'interest' ? 'Interés / recargo' : 'Ajuste de saldo');
+
+        item.amount = round2(Math.max(curPaid, Number(item.amount) + delta));
+        if (!Array.isArray(item.adjustments)) item.adjustments = [];
+        item.adjustments.push({ id: uid('adj'), date, delta, type: adjType, note });
+
+        saveState(); closeModal(); renderAll();
+        showToast(
+          adjType === 'interest' ? 'Interés agregado' : 'Monto actualizado',
+          `${debt.name}: ${delta>=0?'+':''}${fmt(delta)} (restante ${fmt(round2(item.amount - curPaid))}).`,
+          adjType === 'interest' ? '📈' : '✏️'
+        );
+      });
+    }
+
+    function undoAdjustment(debtId, itemId, adjId) {
+      const debt = state.debts.find(d => d.id === debtId);
+      if (!debt) return;
+      const item = debt.schedule.find(i => i.id === itemId);
+      if (!item || !Array.isArray(item.adjustments)) return;
+      const idx = item.adjustments.findIndex(a => a.id === adjId);
+      if (idx < 0) return;
+      const adj = item.adjustments[idx];
+      if (!confirm(`¿Deshacer el ajuste "${adj.note}" (${adj.delta>=0?'+':''}${fmt(adj.delta)})?`)) return;
+      item.amount = round2(Math.max(Number(item.paid || 0), Number(item.amount) - Number(adj.delta || 0)));
+      item.adjustments.splice(idx, 1);
+      saveState();
+      renderAll();
+      openAdjustDebt(debtId, itemId);
+      showToast('Ajuste deshecho', 'El monto volvió a su valor anterior.', '↩️');
+    }
+
+    // Modal: Debt Schedule Detail (now with Pagar, Aplazar/Reactivar, and ± Monto per installment)
     function openDebtDetail(debtId) {
       const debt = state.debts.find(d => d.id === debtId);
       if (!debt) return;
@@ -1860,22 +2346,35 @@
           <button type="button" class="btn-sm btn-secondary" onclick="window.ML.closeModal()">✕</button>
         </div>
         <div class="sec-sub" style="margin-bottom:10px;">${esc(debt.note || debt.group)}</div>
-        <div style="display:grid;gap:7px;">
+        <div style="display:grid;gap:8px;">
           ${debt.schedule.map(i => {
             const rem = round2(Math.max(0, i.amount - (i.paid || 0)));
             const done = rem <= 0.005;
+            const intAmt = getItemInterestTotal(i);
             return `
-              <div style="display:flex;justify-content:space-between;align-items:center;padding:9px 11px;border-radius:12px;background:var(--card-2);border:1px solid var(--border);gap:8px;">
-                <div>
-                  <div style="font-size:13px;font-weight:700;">${esc(i.label)}</div>
-                  <div class="sec-sub">Límite: ${fmtShortDate(i.dueDate)} · ${done ? `Pagado ${i.paidDate ? fmtShortDate(i.paidDate) : ''}` : `Resta ${fmt(rem)}`}</div>
+              <div style="padding:10px 11px;border-radius:12px;background:var(--card-2);border:1px solid ${i.deferred?'rgba(139,92,246,0.42)':'var(--border)'};">
+                <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
+                  <div>
+                    <div style="font-size:13px;font-weight:700;">${esc(i.label)}</div>
+                    <div class="sec-sub">
+                      ${i.deferred ? '⏸️ Aplazada sin fecha' : `Límite: ${fmtShortDate(i.dueDate)}`}
+                      ${i.originalDueDate ? ` (orig. ${fmtShortDate(i.originalDueDate)})` : ''}
+                      · ${done ? `Pagado ${i.paidDate ? fmtShortDate(i.paidDate) : ''}` : `Resta ${fmt(rem)}`}
+                    </div>
+                    ${intAmt > 0 ? `<div style="margin-top:3px;"><span class="pill-amber" style="font-size:10px;">📈 +${fmt(intAmt)} interés</span></div>` : ''}
+                    ${i.deferred && i.deferredNote ? `<div class="sec-sub" style="color:#c4b5fd;margin-top:2px;">${esc(i.deferredNote)}</div>` : ''}
+                  </div>
+                  <div style="text-align:right;">
+                    <strong class="${done ? 'text-emerald' : ''}">${fmt(i.amount)}</strong>
+                    ${done ? '<div><span class="pill-ok" style="margin-top:3px;">✓ Pagado</span></div>' : ''}
+                  </div>
                 </div>
-                <div style="display:flex;align-items:center;gap:7px;">
-                  <strong class="${done ? 'text-emerald' : ''}">${fmt(i.amount)}</strong>
-                  ${done
-                    ? '<span class="pill-ok">✓</span>'
-                    : `<button type="button" class="btn-sm btn-primary" onclick="window.ML.openPayDebt('${debt.id}','${i.id}')">Pagar</button>`}
-                </div>
+                ${!done ? `
+                  <div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap;">
+                    <button type="button" class="btn-sm btn-primary" style="padding:4px 9px;font-size:11px;" onclick="window.ML.openPayDebt('${debt.id}','${i.id}')">Pagar</button>
+                    <button type="button" class="btn-sm ${i.deferred?'btn-violet':'btn-secondary'}" style="padding:4px 9px;font-size:11px;" onclick="window.ML.openDeferDebt('${debt.id}','${i.id}')">${i.deferred?'▶ Reactivar':'⏸️ Aplazar'}</button>
+                    <button type="button" class="btn-sm btn-secondary" style="padding:4px 9px;font-size:11px;" onclick="window.ML.openAdjustDebt('${debt.id}','${i.id}')">📈 Interés / Monto</button>
+                  </div>` : ''}
               </div>`;
           }).join('')}
         </div>
@@ -2119,7 +2618,10 @@
                 <div style="font-size:13px;font-weight:800;">${esc(a.title)}</div>
                 <div class="sec-sub">${esc(a.body)}</div>
               </div>
-              <button type="button" class="btn-sm btn-primary" onclick="window.ML.openPayDebt('${a.debtId}','${a.itemId}')">Ver</button>
+              <div style="display:flex;gap:5px;">
+                <button type="button" class="btn-sm btn-secondary" onclick="window.ML.openDeferDebt('${a.debtId}','${a.itemId}')">⏸️</button>
+                <button type="button" class="btn-sm btn-primary" onclick="window.ML.openPayDebt('${a.debtId}','${a.itemId}')">Ver</button>
+              </div>
             </div>
           `).join('') : '<div class="empty-msg">Sin alertas por ahora.</div>'}
         </div>
@@ -2279,11 +2781,15 @@
     window.ML = {
       closeModal,
       openPayDebt,
+      openDeferDebt,
+      openAdjustDebt,
+      undoAdjustment,
       openEditAccount,
       openDebtDetail,
       openEditDebt,
       openAddCharge,
       openEditTx,
+      goDeferred: () => { selectedDebtGroup = '⏸️ Aplazadas'; switchView('debts'); },
       setDebtGroup: (g) => { selectedDebtGroup = g; renderDebts(); },
       setHistType: (t) => { selectedHistType = t; renderHistory(); },
       toggleLeadDay: (d) => {
