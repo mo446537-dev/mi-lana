@@ -187,6 +187,36 @@
     .goal-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
     .goal-title-row { display: flex; align-items: center; gap: 7px; font-weight: 800; font-size: 14.5px; }
     .goal-actions { display: flex; gap: 6px; margin-top: 10px; flex-wrap: wrap; }
+    .creator-footer {
+      margin-top: 16px;
+      padding: 14px;
+      border-radius: 18px;
+      background: linear-gradient(145deg, rgba(79, 70, 229, 0.12), rgba(14, 165, 233, 0.08));
+      border: 1px solid rgba(99, 102, 241, 0.28);
+      box-shadow: var(--shadow);
+    }
+    .creator-head {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      margin-bottom: 6px;
+    }
+    .creator-title { font-size: 13.5px; font-weight: 800; display: flex; align-items: center; gap: 6px; }
+    .creator-alias {
+      font-size: 11px; font-weight: 700; color: #a5b4fc;
+      background: rgba(99, 102, 241, 0.18); padding: 2px 8px; border-radius: 999px;
+    }
+    body.light .creator-alias { color: #4338ca; }
+    .creator-desc { font-size: 12px; color: var(--muted); margin: 0 0 11px; line-height: 1.4; }
+    .creator-actions { display: flex; gap: 7px; flex-wrap: wrap; align-items: center; }
+    .btn-paypal {
+      background: linear-gradient(135deg, #0070ba, #009cde);
+      color: #fff; text-decoration: none;
+      padding: 8px 13px; border-radius: 11px;
+      font-size: 12.5px; font-weight: 700;
+      display: inline-flex; align-items: center; gap: 6px;
+      transition: transform 0.12s ease, opacity 0.15s;
+    }
+    .btn-paypal:active { transform: scale(0.97); }
+    .creator-url { font-size: 11px; color: var(--muted); margin-top: 8px; word-break: break-all; }
     .icon-btn:active { transform: scale(0.94); }
     .badge-count {
       position: absolute; top: -4px; right: -4px;
@@ -852,6 +882,20 @@
           </div>
         </div>
       </section>
+
+      <!-- Creator Support Footer -->
+      <footer class="creator-footer" aria-label="Apoyar al creador">
+        <div class="creator-head">
+          <span class="creator-title">☕ ¿Te gustaría apoyar al creador?</span>
+          <span class="creator-alias">@mont_larr</span>
+        </div>
+        <p class="creator-desc">Mi Lana es gratis y sin anuncios. Si te ayuda a organizar tu economía, puedes apoyar con una donación o enviarme una sugerencia en la nota por PayPal.</p>
+        <div class="creator-actions">
+          <a class="btn-paypal" href="https://paypal.me/jessmontlar" target="_blank" rel="noopener noreferrer">💙 Donar o sugerir en PayPal</a>
+          <button type="button" class="btn-sm btn-secondary" id="btnCopyPaypal">📋 Copiar enlace</button>
+        </div>
+        <div class="creator-url">paypal.me/jessmontlar · Creado por <strong>mont_larr</strong></div>
+      </footer>
     </main>
   </div>
 
@@ -890,7 +934,7 @@
   (function() {
     'use strict';
 
-    const APP_VERSION = '1.1.0';
+    const APP_VERSION = '1.1.1';
     const STORAGE_KEY = 'mi_lana_pwa_data_v5';
     const AUTO_BACKUP_KEY = 'mi_lana_pwa_autobackup_v5';
     const ACC_COLORS = ['#10b981','#0ea5e9','#6366f1','#8b5cf6','#f43f5e','#f59e0b','#14b8a6','#ec4899'];
@@ -1429,6 +1473,27 @@
       lines.push('END:VCALENDAR');
       downloadFile('mi-lana-recordatorios.ics', lines.join('\r\n'), 'text/calendar;charset=utf-8');
       showToast('Calendario exportado', 'Ábrelo en tu teléfono para agregar las alertas a tu calendario.', '📅');
+    }
+
+    const CREATOR_PAYPAL_URL = 'https://paypal.me/jessmontlar';
+    async function copyPaypalLink() {
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          await navigator.clipboard.writeText(CREATOR_PAYPAL_URL);
+        } else {
+          const ta = document.createElement('textarea');
+          ta.value = CREATOR_PAYPAL_URL;
+          ta.style.position = 'fixed';
+          ta.style.opacity = '0';
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand('copy');
+          document.body.removeChild(ta);
+        }
+        showToast('Enlace copiado', 'paypal.me/jessmontlar copiado al portapapeles.', '💙');
+      } catch (e) {
+        prompt('Copia el enlace de PayPal:', CREATOR_PAYPAL_URL);
+      }
     }
 
     function downloadFile(filename, content, mime) {
@@ -4248,6 +4313,17 @@
           <button type="button" id="setCheckUpdate" class="btn-block btn-secondary">🔄 Buscar actualizaciones</button>
           <button type="button" id="setReset" class="btn-block btn-secondary" style="color:var(--rose);">🗑️ Borrar todos los datos locales</button>
         </div>
+        <div class="creator-footer" style="margin-top:4px;margin-bottom:10px;padding:12px;">
+          <div class="creator-head">
+            <span class="creator-title">☕ Apoyar al creador</span>
+            <span class="creator-alias">@mont_larr</span>
+          </div>
+          <p class="creator-desc" style="margin-bottom:9px;">¿Quieres apoyar el proyecto con una donación o enviar una sugerencia? Hazlo directo desde PayPal.</p>
+          <div class="creator-actions">
+            <a class="btn-paypal" href="https://paypal.me/jessmontlar" target="_blank" rel="noopener noreferrer">💙 Ir a PayPal</a>
+            <button type="button" class="btn-sm btn-secondary" id="btnSetCopyPaypal">📋 Copiar enlace</button>
+          </div>
+        </div>
         <div class="sec-sub" style="text-align:center;">Último respaldo JSON: ${esc(lastExp)}</div>
       `);
 
@@ -4293,6 +4369,7 @@
           showToast('Modo local', `Ejecutando Mi Lana v${APP_VERSION}.`, 'ℹ️');
         }
       });
+      if ($('btnSetCopyPaypal')) $('btnSetCopyPaypal').addEventListener('click', copyPaypalLink);
       $('setReset').addEventListener('click', () => {
         if (!confirm('¿Seguro que deseas borrar todos los datos locales de este dispositivo? (Se guardará una copia de seguridad automática antes)')) return;
         saveAutoBackup('antes de reiniciar');
@@ -4411,6 +4488,7 @@
     $('btnHomeAddAcc').addEventListener('click', openAddAccountModal);
     $('btnHomeAddGoal').addEventListener('click', () => openGoalModal());
     $('btnAddBudget').addEventListener('click', () => openBudgetModal());
+    if ($('btnCopyPaypal')) $('btnCopyPaypal').addEventListener('click', copyPaypalLink);
     $('btnQuickExpense').addEventListener('click', () => openTxModal('expense'));
     $('btnQuickIncome').addEventListener('click', () => openTxModal('income'));
     $('btnQuickTransfer').addEventListener('click', () => openTxModal('transfer'));
