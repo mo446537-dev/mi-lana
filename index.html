@@ -487,6 +487,30 @@
     }
     .group-chips::-webkit-scrollbar { display: none; }
     .group-chips .chip { padding: 5px 10px; font-size: 11.5px; }
+    .color-row { display: flex; gap: 9px; flex-wrap: wrap; padding: 4px 0; }
+    .color-swatch {
+      width: 28px; height: 28px; border-radius: 50%;
+      border: 2px solid transparent; transition: transform 0.12s, border-color 0.12s;
+    }
+    .color-swatch.selected { border-color: #fff; transform: scale(1.14); box-shadow: 0 0 0 2px var(--primary); }
+    body.light .color-swatch.selected { border-color: #0f172a; }
+    .split-list { display: grid; gap: 8px; margin-bottom: 11px; }
+    .split-row {
+      display: grid; grid-template-columns: 1fr 112px auto; align-items: center; gap: 7px;
+      background: var(--card-2); border: 1px solid var(--border);
+      border-radius: 13px; padding: 8px 10px;
+    }
+    .split-acc-name { font-size: 12.5px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .split-acc-bal { font-size: 11px; color: var(--muted); }
+    .split-inp {
+      width: 100%; background: var(--card); border: 1px solid var(--border);
+      border-radius: 9px; padding: 7px 8px; font-size: 13.5px; font-weight: 700; text-align: right;
+    }
+    .split-inp:focus { border-color: var(--primary); outline: none; }
+    .audit-card {
+      background: var(--card-2); border: 1px solid var(--border);
+      border-radius: 14px; padding: 11px 12px; margin-bottom: 9px;
+    }
 
     /* Toast / Push preview */
     .toast {
@@ -611,8 +635,11 @@
         <div id="deferredStripContainer"></div>
 
         <div class="sec-head">
-          <span class="sec-title">Mis Cuentas</span>
-          <span class="sec-sub">Toca una cuenta para editar saldo</span>
+          <div>
+            <div class="sec-title">Mis Cuentas</div>
+            <div class="sec-sub">Toca una cuenta para editar saldo</div>
+          </div>
+          <button type="button" class="btn-sm btn-primary" id="btnHomeAddAcc">+ Cuenta</button>
         </div>
         <div id="accountsGrid" class="accounts-grid"></div>
 
@@ -766,8 +793,10 @@
   (function() {
     'use strict';
 
-    const APP_VERSION = '1.0.2';
+    const APP_VERSION = '1.0.4';
     const STORAGE_KEY = 'mi_lana_pwa_data_v5';
+    const AUTO_BACKUP_KEY = 'mi_lana_pwa_autobackup_v5';
+    const ACC_COLORS = ['#10b981','#0ea5e9','#6366f1','#8b5cf6','#f43f5e','#f59e0b','#14b8a6','#ec4899'];
     const MONTH_ES = ['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
     const MONTH_FULL_ES = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
     const CATEGORIES = ['Comida','Transporte','Deudas','Suscripciones','Sueldo','Universidad','Salud','Entretenimiento','Ahorro','Transferencia','Otros'];
@@ -886,6 +915,56 @@
       } catch (e) {
         $('statusText').textContent = 'Solo memoria';
       }
+    }
+
+    function saveAutoBackup(reason) {
+      if (!state) return;
+      try {
+        const snap = { savedAt: new Date().toISOString(), reason: reason || 'automático', data: state };
+        localStorage.setItem(AUTO_BACKUP_KEY, JSON.stringify(snap));
+      } catch (e) {}
+    }
+
+    function loadAutoBackup() {
+      try {
+        const raw = localStorage.getItem(AUTO_BACKUP_KEY);
+        if (!raw) return null;
+        const parsed = JSON.parse(raw);
+        if (!parsed || !parsed.data || !Array.isArray(parsed.data.accounts)) return null;
+        return parsed;
+      } catch (e) {
+        return null;
+      }
+    }
+
+    function findLinkedDebtTarget(tx) {
+      if (!tx || tx.type !== 'debt_payment' || !tx.debtId || !state) return null;
+      const debt = (state.debts || []).find(d => d.id === tx.debtId);
+      if (!debt || !Array.isArray(debt.schedule)) return null;
+      if (tx.debtItemId) {
+        const exact = debt.schedule.find(i => i.id === tx.debtItemId);
+        if (exact) return { debt, item: exact };
+      }
+      // Fallback for legacy transactions without debtItemId
+      const byDate = debt.schedule.find(i => i.paidDate === tx.date && Number(i.paid || 0) >= Number(tx.amount || 0) - 0.01);
+      if (byDate) return { debt, item: byDate };
+      const byPaid = [...debt.schedule].reverse().find(i => Number(i.paid || 0) > 0.005);
+      if (byPaid) return { debt, item: byPaid };
+      return null;
+    }
+
+    function computeAccountNetFromHistory(accId) {
+      let net = 0;
+      (state.transactions || []).forEach(t => {
+        const amt = Number(t.amount || 0);
+        if (t.type === 'income' && t.accountId === accId) net += amt;
+        if ((t.type === 'expense' || t.type === 'debt_payment') && t.accountId === accId) net -= amt;
+        if (t.type === 'transfer') {
+          if (t.accountId === accId) net -= amt;
+          if (t.toAccountId === accId) net += amt;
+        }
+      });
+      return round2(net);
     }
 
     function applyTheme() {
@@ -1731,24 +1810,34 @@
       return a ? a.id : (state.accounts[0] ? state.accounts[0].id : 'external');
     }
 
-    // Modal: Add Transaction
+    // Modal: Add Transaction (with multi-account split mode for Income!)
     function openTxModal(type) {
       const titles = { expense: 'Nuevo Gasto', income: 'Nuevo Ingreso', transfer: 'Transferir entre cuentas' };
       const defAcc = firstUnprotectedAccountId();
       const weekly = Number(state.settings.weeklyPayAmount || 0);
+      const lastSplit = (state.settings && state.settings.lastIncomeSplit) || null;
+      const canSplit = type === 'income' && state.accounts.length >= 2;
+      let incomeMode = 'single'; // 'single' | 'split'
+
       openModal(`
         <div class="modal-head">
           <span class="modal-title">${titles[type]}</span>
           <button type="button" class="btn-sm btn-secondary" onclick="window.ML.closeModal()">✕</button>
         </div>
-        ${type === 'income' && weekly > 0 ? `
-          <div style="margin-bottom:10px;">
-            <button type="button" class="chip active" onclick="document.getElementById('txAmt').value='${weekly}';document.getElementById('txNote').value='Pago semanal en efectivo';document.getElementById('txCat').value='Sueldo';">⚡ +${fmt(weekly)} Pago semanal</button>
+        ${canSplit ? `
+          <div class="seg-tabs">
+            <button type="button" id="incSegSingle" class="seg-btn active">💰 1 cuenta</button>
+            <button type="button" id="incSegSplit" class="seg-btn">🔀 Repartir sueldo</button>
+          </div>` : ''}
+        ${type === 'income' && (weekly > 0 || (canSplit && lastSplit)) ? `
+          <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px;">
+            ${weekly > 0 ? `<button type="button" class="chip active" id="btnChipWeekly">⚡ +${fmt(weekly)} Pago semanal</button>` : ''}
+            ${canSplit && lastSplit ? `<button type="button" class="chip" id="btnChipLastSplit">🔁 Repetir último reparto</button>` : ''}
           </div>` : ''}
         <form id="txForm">
           <div class="row-2">
             <div class="field">
-              <label>Monto (MXN)</label>
+              <label id="txAmtLabel">${type==='income' ? 'Monto total (MXN)' : 'Monto (MXN)'}</label>
               <input id="txAmt" type="number" step="0.01" min="0.01" required class="field-input" placeholder="0.00" />
             </div>
             <div class="field">
@@ -1756,32 +1845,62 @@
               <input id="txDate" type="date" required class="field-input" value="${todayISO()}" />
             </div>
           </div>
-          <div class="field">
-            <label>${type === 'transfer' ? 'Cuenta origen' : 'Cuenta'}</label>
-            <select id="txAcc" class="field-select">${accountOptionsHTML(defAcc)}</select>
-          </div>
-          <div id="txProtWarn" class="warn-box hidden">
-            ⚠️ <strong>Cuenta intocable:</strong> Estás seleccionando tu ahorro protegido. Úsalo solo en caso de emergencia.
-            <label style="display:flex;align-items:center;gap:6px;margin-top:6px;color:inherit;">
-              <input type="checkbox" id="txProtConfirm" /> Confirmo que es una emergencia
-            </label>
-          </div>
-          ${type === 'transfer' ? `
+
+          <div id="txSingleAccPane">
             <div class="field">
-              <label>Cuenta destino</label>
-              <select id="txToAcc" class="field-select">${accountOptionsHTML(state.accounts[1] ? state.accounts[1].id : defAcc)}</select>
-            </div>` : `
+              <label>${type === 'transfer' ? 'Cuenta origen' : 'Cuenta'}</label>
+              <select id="txAcc" class="field-select">${accountOptionsHTML(defAcc)}</select>
+            </div>
+            <div id="txProtWarn" class="warn-box hidden">
+              ⚠️ <strong>Cuenta intocable:</strong> Estás seleccionando tu ahorro protegido. Úsalo solo en caso de emergencia.
+              <label style="display:flex;align-items:center;gap:6px;margin-top:6px;color:inherit;">
+                <input type="checkbox" id="txProtConfirm" /> Confirmo que es una emergencia
+              </label>
+            </div>
+            ${type === 'transfer' ? `
+              <div class="field">
+                <label>Cuenta destino</label>
+                <select id="txToAcc" class="field-select">${accountOptionsHTML(state.accounts[1] ? state.accounts[1].id : defAcc)}</select>
+              </div>` : ''}
+          </div>
+
+          ${canSplit ? `
+            <div id="txSplitPane" class="hidden">
+              <div class="preview-box" style="margin-bottom:10px;">
+                <div class="preview-row"><span>Repartido</span><strong id="splitAssigned">$0.00</strong></div>
+                <div class="preview-row"><span>Por repartir</span><strong id="splitRemaining" class="text-amber">$0.00</strong></div>
+                <div class="pbar"><div id="splitBar" class="pbar-fill" style="width:0%"></div></div>
+              </div>
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+                <span style="font-size:12px;font-weight:700;color:var(--muted);">¿Cuánto va a cada cuenta?</span>
+                <button type="button" id="btnSplitClear" class="sec-link" style="font-size:11.5px;">Limpiar</button>
+              </div>
+              <div class="split-list">
+                ${state.accounts.map(a => `
+                  <div class="split-row">
+                    <div style="min-width:0;">
+                      <div class="split-acc-name">${a.protected ? '🔒 ' : ''}${esc(a.name)}</div>
+                      <div class="split-acc-bal">Actual: ${fmt(a.balance)}</div>
+                    </div>
+                    <input type="number" step="0.01" min="0" class="split-inp" data-split-acc="${a.id}" placeholder="0.00" />
+                    <button type="button" class="btn-sm btn-secondary" style="padding:6px 8px;font-size:11px;" data-split-rest="${a.id}">Resto</button>
+                  </div>
+                `).join('')}
+              </div>
+            </div>` : ''}
+
+          ${type !== 'transfer' ? `
             <div class="field">
               <label>Categoría</label>
               <select id="txCat" class="field-select">
                 ${CATEGORIES.map(c => `<option value="${c}" ${(type==='income'&&c==='Sueldo')||(type==='expense'&&c==='Comida')?'selected':''}>${c}</option>`).join('')}
               </select>
-            </div>`}
+            </div>` : ''}
           <div class="field">
             <label>Concepto / Nota</label>
-            <input id="txNote" type="text" class="field-input" placeholder="${type==='income'?'Ej. Pago semanal':'Ej. Comida, pasaje, recarga...'}" />
+            <input id="txNote" type="text" class="field-input" placeholder="${type==='income'?'Ej. Pago semanal, quincena...':'Ej. Comida, pasaje, recarga...'}" />
           </div>
-          <button type="submit" class="btn-block ${type==='income'?'btn-emerald':'btn-primary'}">Guardar ${type==='income'?'ingreso':(type==='transfer'?'transferencia':'gasto')}</button>
+          <button type="submit" id="btnTxSubmit" class="btn-block ${type==='income'?'btn-emerald':'btn-primary'}">Guardar ${type==='income'?'ingreso':(type==='transfer'?'transferencia':'gasto')}</button>
         </form>
       `);
 
@@ -1790,24 +1909,187 @@
         const acc = getAccountById($('txAcc').value);
         $('txProtWarn').classList.toggle('hidden', !(acc && acc.protected));
       };
-      $('txAcc').addEventListener('change', checkProt);
-      checkProt();
+      if ($('txAcc')) {
+        $('txAcc').addEventListener('change', checkProt);
+        checkProt();
+      }
+
+      const updateSplitUI = () => {
+        if (!canSplit) return;
+        const total = round2(parseFloat($('txAmt').value) || 0);
+        let sum = 0;
+        document.querySelectorAll('[data-split-acc]').forEach(inp => {
+          const v = parseFloat(inp.value);
+          if (!isNaN(v) && v > 0) sum = round2(sum + v);
+        });
+        const rem = round2(total - sum);
+        $('splitAssigned').textContent = fmt(sum);
+        if (total <= 0) {
+          $('splitRemaining').textContent = fmt(0);
+          $('splitRemaining').className = 'text-muted';
+          $('splitBar').style.width = '0%';
+        } else if (Math.abs(rem) < 0.005) {
+          $('splitRemaining').textContent = '✓ Cuadrado al centavo';
+          $('splitRemaining').className = 'text-emerald';
+          $('splitBar').style.width = '100%';
+        } else if (rem > 0) {
+          $('splitRemaining').textContent = `Faltan ${fmt(rem)}`;
+          $('splitRemaining').className = 'text-amber';
+          $('splitBar').style.width = Math.min(100, Math.round((sum / total) * 100)) + '%';
+        } else {
+          $('splitRemaining').textContent = `Te pasaste por ${fmt(Math.abs(rem))}`;
+          $('splitRemaining').className = 'text-rose';
+          $('splitBar').style.width = '100%';
+        }
+      };
+
+      const setIncomeMode = (m) => {
+        if (!canSplit) return;
+        incomeMode = m;
+        $('incSegSingle').classList.toggle('active', m === 'single');
+        $('incSegSplit').classList.toggle('active', m === 'split');
+        $('txSingleAccPane').classList.toggle('hidden', m !== 'single');
+        $('txSplitPane').classList.toggle('hidden', m !== 'split');
+        $('btnTxSubmit').textContent = m === 'split' ? 'Guardar y repartir ingreso' : 'Guardar ingreso';
+        updateSplitUI();
+      };
+
+      if (canSplit) {
+        $('incSegSingle').addEventListener('click', () => setIncomeMode('single'));
+        $('incSegSplit').addEventListener('click', () => setIncomeMode('split'));
+        $('txAmt').addEventListener('input', updateSplitUI);
+        document.querySelectorAll('[data-split-acc]').forEach(inp => {
+          inp.addEventListener('input', updateSplitUI);
+        });
+        document.querySelectorAll('[data-split-rest]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const accId = btn.dataset.splitRest;
+            const total = round2(parseFloat($('txAmt').value) || 0);
+            if (total <= 0) {
+              showToast('Falta el total', 'Primero escribe cuánto te pagaron en total.', '💡');
+              $('txAmt').focus();
+              return;
+            }
+            let otherSum = 0;
+            let targetInp = null;
+            document.querySelectorAll('[data-split-acc]').forEach(inp => {
+              if (inp.dataset.splitAcc === accId) targetInp = inp;
+              else {
+                const v = parseFloat(inp.value);
+                if (!isNaN(v) && v > 0) otherSum = round2(otherSum + v);
+              }
+            });
+            const rest = round2(Math.max(0, total - otherSum));
+            if (targetInp) targetInp.value = rest > 0 ? rest.toFixed(2) : '';
+            updateSplitUI();
+          });
+        });
+        $('btnSplitClear').addEventListener('click', () => {
+          document.querySelectorAll('[data-split-acc]').forEach(inp => { inp.value = ''; });
+          updateSplitUI();
+        });
+      }
+
+      if ($('btnChipWeekly')) {
+        $('btnChipWeekly').addEventListener('click', () => {
+          $('txAmt').value = weekly;
+          if (!$('txNote').value.trim()) $('txNote').value = 'Pago semanal';
+          if ($('txCat')) $('txCat').value = 'Sueldo';
+          updateSplitUI();
+        });
+      }
+
+      if ($('btnChipLastSplit') && lastSplit) {
+        $('btnChipLastSplit').addEventListener('click', () => {
+          setIncomeMode('split');
+          const total = round2(lastSplit.total || 0);
+          if (total > 0 && !$('txAmt').value) $('txAmt').value = total;
+          if (lastSplit.note && !$('txNote').value.trim()) $('txNote').value = lastSplit.note;
+          if (lastSplit.category && $('txCat')) $('txCat').value = lastSplit.category;
+          const parts = lastSplit.parts || {};
+          document.querySelectorAll('[data-split-acc]').forEach(inp => {
+            const val = parts[inp.dataset.splitAcc];
+            inp.value = (val && val > 0) ? Number(val).toFixed(2) : '';
+          });
+          updateSplitUI();
+        });
+      }
 
       $('txForm').addEventListener('submit', (e) => {
         e.preventDefault();
         const amt = round2($('txAmt').value);
         if (!(amt > 0)) return;
-        const acc = getAccountById($('txAcc').value);
-        if (type !== 'income' && acc && acc.protected && !$('txProtConfirm').checked) {
-          showToast('Cuenta protegida', 'Marca la casilla de emergencia para usar este ahorro.', '🔒');
-          return;
-        }
         const date = $('txDate').value || todayISO();
         const note = $('txNote').value.trim();
 
+        // Multi-account income split
+        if (type === 'income' && canSplit && incomeMode === 'split') {
+          const splits = [];
+          let sum = 0;
+          document.querySelectorAll('[data-split-acc]').forEach(inp => {
+            const v = round2(parseFloat(inp.value) || 0);
+            if (v < 0) return;
+            if (v > 0) {
+              splits.push({ accId: inp.dataset.splitAcc, amount: v });
+              sum = round2(sum + v);
+            }
+          });
+          if (!splits.length) {
+            showToast('Asigna el dinero', 'Escribe cuánto va a cada cuenta o toca "Resto".', '⚠️');
+            return;
+          }
+          if (Math.abs(round2(amt - sum)) >= 0.01) {
+            const diff = round2(amt - sum);
+            showToast(
+              diff > 0 ? 'Falta repartir dinero' : 'Te pasaste del total',
+              diff > 0 ? `Aún faltan ${fmt(diff)} por asignar a una cuenta.` : `La suma supera el total por ${fmt(Math.abs(diff))}.`,
+              '⚠️'
+            );
+            return;
+          }
+
+          const splitGroupId = uid('split');
+          const cat = $('txCat').value;
+          const baseNote = note || 'Ingreso repartido';
+          const savedParts = {};
+
+          splits.forEach(sp => {
+            const acc = getAccountById(sp.accId);
+            if (!acc) return;
+            acc.balance = round2(acc.balance + sp.amount);
+            savedParts[acc.id] = sp.amount;
+            state.transactions.push({
+              id: uid('tx'),
+              type: 'income',
+              amount: sp.amount,
+              date,
+              accountId: acc.id,
+              toAccountId: null,
+              category: cat,
+              note: splits.length > 1 ? `${baseNote} (reparto)` : baseNote,
+              splitGroupId,
+              splitTotal: amt
+            });
+          });
+
+          state.settings.lastIncomeSplit = { total: amt, category: cat, note: baseNote, parts: savedParts };
+          saveState();
+          closeModal();
+          renderAll();
+          showToast('Sueldo repartido', `${fmt(amt)} distribuidos en ${splits.length} cuenta${splits.length===1?'':'s'}.`, '🎉');
+          return;
+        }
+
+        const acc = getAccountById($('txAcc').value);
+        if (!acc) return;
+        if (type !== 'income' && acc.protected && !$('txProtConfirm').checked) {
+          showToast('Cuenta protegida', 'Marca la casilla de emergencia para usar este ahorro.', '🔒');
+          return;
+        }
+
         if (type === 'transfer') {
           const toAcc = getAccountById($('txToAcc').value);
-          if (!acc || !toAcc || acc.id === toAcc.id) {
+          if (!toAcc || acc.id === toAcc.id) {
             showToast('Elige otra cuenta', 'Origen y destino deben ser distintos.', '⚠️');
             return;
           }
@@ -1841,15 +2123,30 @@
       });
     }
 
-    // Modal: Edit / Delete Transaction
+    // Modal: Edit / Delete Transaction (Armor-plated: accounts + linked debts + split groups)
     function openEditTx(txId) {
       const tx = state.transactions.find(t => t.id === txId);
       if (!tx) return;
+      const linkedDebt = findLinkedDebtTarget(tx);
+      const splitPeers = tx.splitGroupId
+        ? state.transactions.filter(t => t.splitGroupId === tx.splitGroupId)
+        : [];
+      const hasSplitGroup = splitPeers.length > 1;
+      const includeExt = tx.type === 'debt_payment' || tx.accountId === 'external';
+
       openModal(`
         <div class="modal-head">
           <span class="modal-title">Editar movimiento</span>
           <button type="button" class="btn-sm btn-secondary" onclick="window.ML.closeModal()">✕</button>
         </div>
+        ${linkedDebt ? `
+          <div class="info-box" style="margin-bottom:10px;">
+            🧾 Vinculado a deuda: <strong>${esc(linkedDebt.debt.name)}</strong> (${esc(linkedDebt.item.label)})
+          </div>` : ''}
+        ${hasSplitGroup ? `
+          <div class="info-box" style="margin-bottom:10px;">
+            🔀 Parte de un reparto en <strong>${splitPeers.length} cuentas</strong> (total ${fmt(tx.splitTotal || splitPeers.reduce((s,x)=>s+x.amount,0))}).
+          </div>` : ''}
         <form id="editTxForm">
           <div class="row-2">
             <div class="field">
@@ -1862,6 +2159,15 @@
             </div>
           </div>
           <div class="field">
+            <label>${tx.type === 'transfer' ? 'Cuenta origen' : 'Cuenta'}</label>
+            <select id="etAcc" class="field-select">${accountOptionsHTML(tx.accountId, includeExt)}</select>
+          </div>
+          ${tx.type === 'transfer' ? `
+            <div class="field">
+              <label>Cuenta destino</label>
+              <select id="etToAcc" class="field-select">${accountOptionsHTML(tx.toAccountId, false)}</select>
+            </div>` : ''}
+          <div class="field">
             <label>Categoría</label>
             <select id="etCat" class="field-select">
               ${CATEGORIES.map(c => `<option value="${c}" ${c===tx.category?'selected':''}>${c}</option>`).join('')}
@@ -1871,53 +2177,201 @@
             <label>Concepto / Nota</label>
             <input id="etNote" type="text" value="${esc(tx.note || '')}" class="field-input" />
           </div>
-          <label style="display:flex;align-items:center;gap:7px;font-size:12.5px;color:var(--muted);margin-bottom:12px;">
-            <input type="checkbox" id="etAdjustBal" /> Ajustar saldo de la cuenta con la diferencia
+          <label style="display:flex;align-items:center;gap:7px;font-size:12.5px;color:var(--text);margin-bottom:8px;">
+            <input type="checkbox" id="etAdjustBal" checked /> Ajustar / revertir saldo de la cuenta automáticamente
           </label>
+          ${linkedDebt ? `
+            <label style="display:flex;align-items:center;gap:7px;font-size:12.5px;color:var(--text);margin-bottom:12px;">
+              <input type="checkbox" id="etAdjustDebt" checked /> Ajustar / revertir también el avance de esta deuda
+            </label>` : '<div style="height:4px;"></div>'}
           <div style="display:grid;gap:8px;">
             <button type="submit" class="btn-block btn-primary">Guardar cambios</button>
             <button type="button" id="btnDelTx" class="btn-block btn-rose">Eliminar movimiento</button>
+            ${hasSplitGroup ? `<button type="button" id="btnDelSplitAll" class="btn-block btn-secondary" style="color:var(--rose);">🗑️ Eliminar todo el reparto (${splitPeers.length} cuentas)</button>` : ''}
           </div>
         </form>
       `);
 
+      const revertBalanceForTx = (targetTx) => {
+        const oldAcc = getAccountById(targetTx.accountId);
+        const oldToAcc = getAccountById(targetTx.toAccountId);
+        if (targetTx.type === 'income' && oldAcc) oldAcc.balance = round2(oldAcc.balance - targetTx.amount);
+        if ((targetTx.type === 'expense' || targetTx.type === 'debt_payment') && oldAcc) oldAcc.balance = round2(oldAcc.balance + targetTx.amount);
+        if (targetTx.type === 'transfer' && oldAcc && oldToAcc) {
+          oldAcc.balance = round2(oldAcc.balance + targetTx.amount);
+          oldToAcc.balance = round2(oldToAcc.balance - targetTx.amount);
+        }
+      };
+
+      const applyBalanceForTx = (type, accId, toAccId, amt) => {
+        const acc = getAccountById(accId);
+        const toAcc = getAccountById(toAccId);
+        if (type === 'income' && acc) acc.balance = round2(acc.balance + amt);
+        if ((type === 'expense' || type === 'debt_payment') && acc) acc.balance = round2(acc.balance - amt);
+        if (type === 'transfer' && acc && toAcc) {
+          acc.balance = round2(acc.balance - amt);
+          toAcc.balance = round2(toAcc.balance + amt);
+        }
+      };
+
       $('editTxForm').addEventListener('submit', (e) => {
         e.preventDefault();
         const newAmt = round2($('etAmt').value);
+        if (!(newAmt > 0)) return;
+        const newAccId = $('etAcc').value;
+        const newToAccId = tx.type === 'transfer' ? $('etToAcc').value : null;
+        if (tx.type === 'transfer' && newAccId === newToAccId) {
+          showToast('Elige otra cuenta', 'Origen y destino deben ser distintos.', '⚠️');
+          return;
+        }
         const diff = round2(newAmt - tx.amount);
-        if ($('etAdjustBal').checked && diff !== 0) {
-          const acc = getAccountById(tx.accountId);
-          const toAcc = getAccountById(tx.toAccountId);
-          if (tx.type === 'income' && acc) acc.balance = round2(acc.balance + diff);
-          if ((tx.type === 'expense' || tx.type === 'debt_payment') && acc) acc.balance = round2(acc.balance - diff);
-          if (tx.type === 'transfer' && acc && toAcc) {
-            acc.balance = round2(acc.balance - diff);
-            toAcc.balance = round2(toAcc.balance + diff);
+
+        if ($('etAdjustBal').checked) {
+          revertBalanceForTx(tx);
+          applyBalanceForTx(tx.type, newAccId, newToAccId, newAmt);
+        }
+
+        if (linkedDebt && $('etAdjustDebt') && $('etAdjustDebt').checked && diff !== 0) {
+          const item = linkedDebt.item;
+          item.paid = round2(Math.min(item.amount, Math.max(0, Number(item.paid || 0) + diff)));
+          if (item.paid <= 0.005) {
+            item.paid = 0;
+            item.paidDate = null;
+            item.paidNote = null;
           }
         }
+
         tx.amount = newAmt;
         tx.date = $('etDate').value;
+        tx.accountId = newAccId;
+        if (tx.type === 'transfer') tx.toAccountId = newToAccId;
         tx.category = $('etCat').value;
         tx.note = $('etNote').value.trim();
+
         saveState(); closeModal(); renderAll();
-        showToast('Actualizado', 'Movimiento modificado.', '✅');
+        showToast('Actualizado', 'Movimiento y saldos actualizados.', '✅');
       });
 
       $('btnDelTx').addEventListener('click', () => {
-        if (!confirm('¿Eliminar este movimiento del historial?')) return;
-        if ($('etAdjustBal').checked) {
-          const acc = getAccountById(tx.accountId);
-          const toAcc = getAccountById(tx.toAccountId);
-          if (tx.type === 'income' && acc) acc.balance = round2(acc.balance - tx.amount);
-          if ((tx.type === 'expense' || tx.type === 'debt_payment') && acc) acc.balance = round2(acc.balance + tx.amount);
-          if (tx.type === 'transfer' && acc && toAcc) {
-            acc.balance = round2(acc.balance + tx.amount);
-            toAcc.balance = round2(toAcc.balance - tx.amount);
+        const adjustBal = $('etAdjustBal').checked;
+        const adjustDebt = !!(linkedDebt && $('etAdjustDebt') && $('etAdjustDebt').checked);
+        let msg = adjustBal
+          ? '¿Eliminar este movimiento y revertir su monto en el saldo de la cuenta?'
+          : '¿Eliminar solo del historial SIN cambiar el saldo actual de la cuenta?';
+        if (adjustDebt) {
+          msg = adjustBal
+            ? '¿Eliminar este pago, devolver el dinero a la cuenta y regresar la cuota a pendiente?'
+            : '¿Eliminar este pago del historial y regresar la cuota a pendiente (sin mover saldo de cuenta)?';
+        }
+        if (!confirm(msg)) return;
+
+        if (adjustBal) revertBalanceForTx(tx);
+        if (adjustDebt && linkedDebt) {
+          const item = linkedDebt.item;
+          item.paid = round2(Math.max(0, Number(item.paid || 0) - tx.amount));
+          if (item.paid <= 0.005) {
+            item.paid = 0;
+            item.paidDate = null;
+            item.paidNote = null;
           }
         }
+
         state.transactions = state.transactions.filter(t => t.id !== tx.id);
         saveState(); closeModal(); renderAll();
-        showToast('Eliminado', 'Movimiento borrado del historial.', '🗑️');
+        showToast('Eliminado', adjustDebt ? 'Pago borrado, saldo y deuda revertidos.' : (adjustBal ? 'Movimiento borrado y saldo revertido.' : 'Movimiento borrado solo del historial.'), '🗑️');
+      });
+
+      if ($('btnDelSplitAll')) {
+        $('btnDelSplitAll').addEventListener('click', () => {
+          const adjustBal = $('etAdjustBal').checked;
+          const msg = adjustBal
+            ? `¿Eliminar las ${splitPeers.length} partes de este reparto y revertir el dinero en todas esas cuentas?`
+            : `¿Eliminar las ${splitPeers.length} partes del historial SIN cambiar saldos?`;
+          if (!confirm(msg)) return;
+          if (adjustBal) splitPeers.forEach(p => revertBalanceForTx(p));
+          const idsToRemove = new Set(splitPeers.map(p => p.id));
+          state.transactions = state.transactions.filter(t => !idsToRemove.has(t.id));
+          saveState(); closeModal(); renderAll();
+          showToast('Reparto eliminado', adjustBal ? 'Se revirtió el saldo en todas las cuentas del reparto.' : 'Reparto borrado del historial.', '🗑️');
+        });
+      }
+    }
+
+    // Modal: Add New Account (dedicated sleek modal accessible from Home & Settings)
+    function openAddAccountModal() {
+      let chosenColor = ACC_COLORS[0];
+      openModal(`
+        <div class="modal-head">
+          <span class="modal-title">+ Nueva cuenta</span>
+          <button type="button" class="btn-sm btn-secondary" onclick="window.ML.closeModal()">✕</button>
+        </div>
+        <form id="newAccForm">
+          <div class="field">
+            <label>Nombre de la cuenta</label>
+            <input id="naName" type="text" class="field-input" placeholder="Ej. BBVA Débito, Efectivo, Cajita Nu..." required />
+          </div>
+          <div class="field">
+            <label>Saldo inicial (MXN)</label>
+            <input id="naBal" type="number" step="0.01" value="0" class="field-input" required />
+          </div>
+          <div class="field">
+            <label>Color identificador</label>
+            <div class="color-row" id="naColorRow">
+              ${ACC_COLORS.map((c, idx) => `<button type="button" class="color-swatch ${idx===0?'selected':''}" data-color="${c}" style="background:${c}" aria-label="Color ${idx+1}"></button>`).join('')}
+            </div>
+          </div>
+          <label style="display:flex;align-items:center;gap:8px;font-size:13px;margin:10px 0 8px;">
+            <input type="checkbox" id="naProt" />
+            🔒 Cuenta de ahorro intocable (no suma a Disponible real)
+          </label>
+          <label style="display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--muted);margin-bottom:14px;">
+            <input type="checkbox" id="naLogTx" />
+            Registrar saldo inicial como ingreso en el historial
+          </label>
+          <button type="submit" class="btn-block btn-primary">Crear cuenta</button>
+        </form>
+      `);
+
+      $('naColorRow').querySelectorAll('.color-swatch').forEach(btn => {
+        btn.addEventListener('click', () => {
+          chosenColor = btn.dataset.color;
+          $('naColorRow').querySelectorAll('.color-swatch').forEach(b => b.classList.toggle('selected', b === btn));
+        });
+      });
+
+      $('newAccForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const name = $('naName').value.trim();
+        if (!name) return;
+        const bal = round2(parseFloat($('naBal').value) || 0);
+        const prot = $('naProt').checked;
+        const logTx = $('naLogTx').checked;
+        const accId = uid('acc');
+
+        state.accounts.push({
+          id: accId,
+          name,
+          balance: bal,
+          initialBalance: logTx ? 0 : bal,
+          protected: prot,
+          color: chosenColor
+        });
+
+        if (logTx && bal > 0) {
+          state.transactions.push({
+            id: uid('tx'),
+            type: 'income',
+            amount: bal,
+            date: todayISO(),
+            accountId: accId,
+            toAccountId: null,
+            category: prot ? 'Ahorro' : 'Otros',
+            note: `Saldo inicial · ${name}`
+          });
+        }
+
+        saveState(); closeModal(); renderAll();
+        showToast('Cuenta creada', `${name} (${fmt(bal)}) lista en Mis Cuentas.`, '✅');
       });
     }
 
@@ -1959,9 +2413,13 @@
       });
       const del = $('btnDelAcc');
       if (del) del.addEventListener('click', () => {
-        if (!confirm(`¿Eliminar la cuenta "${acc.name}"?`)) return;
+        const warn = Math.abs(acc.balance) > 0.005
+          ? `Esta cuenta aún tiene ${fmt(acc.balance)}. ¿Seguro que quieres eliminar "${acc.name}"?`
+          : `¿Eliminar la cuenta "${acc.name}"?`;
+        if (!confirm(warn)) return;
         state.accounts = state.accounts.filter(a => a.id !== acc.id);
         saveState(); closeModal(); renderAll();
+        showToast('Cuenta eliminada', `${acc.name} fue eliminada.`, '🗑️');
       });
     }
 
@@ -2057,7 +2515,8 @@
           toAccountId: null,
           category: debt.group === 'Suscripciones' ? 'Suscripciones' : 'Deudas',
           note: note ? `${debt.name} (${note})` : `Pago ${debt.name} · ${item.label}`,
-          debtId: debt.id
+          debtId: debt.id,
+          debtItemId: item.id
         });
 
         saveState(); closeModal(); renderAll();
@@ -2703,9 +3162,66 @@
       });
     }
 
+    // Modal: Balance Audit & Safe Reconciliation
+    function openAuditModal() {
+      const rows = state.accounts.map(acc => {
+        const netHist = computeAccountNetFromHistory(acc.id);
+        const initBal = round2(acc.initialBalance || 0);
+        const expected = round2(initBal + netHist);
+        const diff = round2(acc.balance - expected);
+        return { acc, netHist, initBal, expected, diff };
+      });
+
+      openModal(`
+        <div class="modal-head">
+          <span class="modal-title">🛡️ Auditar y cuadrar saldos</span>
+          <button type="button" class="btn-sm btn-secondary" onclick="window.ML.closeModal()">✕</button>
+        </div>
+        <div class="info-box">
+          Compara el <strong>saldo actual</strong> de cada cuenta contra la suma neta de tu historial. Si una cuenta tenía saldo previo antes de empezar a registrar movimientos (como una caja de ahorro), su diferencia es normal; solo iguala al historial las cuentas que quieras cuadrar.
+        </div>
+        ${rows.map(({ acc, netHist, initBal, expected, diff }) => `
+          <div class="audit-card">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;">
+              <strong style="font-size:13.5px;">${acc.protected ? '🔒 ' : ''}${esc(acc.name)}</strong>
+              <span class="${Math.abs(diff) < 0.005 ? 'pill-ok' : 'pill-amber'}">${Math.abs(diff) < 0.005 ? '✓ Cuadrada' : `Dif: ${diff > 0 ? '+' : ''}${fmt(diff)}`}</span>
+            </div>
+            <div class="preview-row" style="font-size:12px;">
+              <span class="text-muted">Saldo actual en app</span>
+              <strong>${fmt(acc.balance)}</strong>
+            </div>
+            <div class="preview-row" style="font-size:12px;">
+              <span class="text-muted">Suma neta del historial${initBal !== 0 ? ` (+ inicial ${fmt(initBal)})` : ''}</span>
+              <strong>${fmt(expected)}</strong>
+            </div>
+            <div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap;">
+              ${Math.abs(diff) >= 0.005 ? `<button type="button" class="btn-sm btn-primary" onclick="window.ML.applyAuditAccount('${acc.id}', ${expected})">Igualar a ${fmt(expected)}</button>` : ''}
+              <button type="button" class="btn-sm btn-secondary" onclick="window.ML.openEditAccount('${acc.id}')">Editar saldo manual</button>
+            </div>
+          </div>
+        `).join('')}
+      `);
+    }
+
+    function applyAuditAccount(accId, targetVal) {
+      const acc = getAccountById(accId);
+      if (!acc) return;
+      const val = round2(targetVal);
+      if (!confirm(`¿Cambiar el saldo de "${acc.name}" de ${fmt(acc.balance)} a ${fmt(val)} según tu historial?`)) return;
+      saveAutoBackup('antes de cuadrar saldo');
+      acc.balance = val;
+      saveState();
+      renderAll();
+      openAuditModal();
+      showToast('Saldo cuadrado', `${acc.name} ahora tiene ${fmt(val)}.`, '🛡️');
+    }
+
     // Modal: Settings
     function openSettingsModal() {
       const isLight = state.settings.theme === 'light';
+      const autoBak = loadAutoBackup();
+      const lastExp = state.settings.lastExportAt ? fmtShortDate(state.settings.lastExportAt.slice(0, 10)) : 'Sin respaldar aún';
+
       openModal(`
         <div class="modal-head">
           <span class="modal-title">⚙️ Ajustes · Mi Lana v${APP_VERSION}</span>
@@ -2736,11 +3252,14 @@
         </div>
 
         <div style="display:grid;gap:8px;margin-bottom:12px;">
+          <button type="button" id="setAuditBtn" class="btn-block btn-secondary">🛡️ Auditar y cuadrar saldos</button>
           <button type="button" id="setExportJson" class="btn-block btn-primary">⬇ Exportar respaldo (.json)</button>
           <button type="button" id="setImportJson" class="btn-block btn-secondary">📥 Importar respaldo (.json)</button>
+          ${autoBak ? `<button type="button" id="setRestoreAuto" class="btn-block btn-secondary">↩️ Restaurar respaldo automático (${fmtShortDate(autoBak.savedAt.slice(0,10))})</button>` : ''}
           <button type="button" id="setCheckUpdate" class="btn-block btn-secondary">🔄 Buscar actualizaciones</button>
           <button type="button" id="setReset" class="btn-block btn-secondary" style="color:var(--rose);">🗑️ Borrar todos los datos locales</button>
         </div>
+        <div class="sec-sub" style="text-align:center;">Último respaldo JSON: ${esc(lastExp)}</div>
       `);
 
       $('toggleTheme').addEventListener('click', () => {
@@ -2751,17 +3270,18 @@
         state.settings.weeklyPayAmount = round2(e.target.value || 0);
         saveState();
       });
-      $('btnAddNewAcc').addEventListener('click', () => {
-        const name = prompt('Nombre de la nueva cuenta:');
-        if (!name || !name.trim()) return;
-        const bal = round2(parseFloat(prompt('Saldo inicial (MXN):', '0')) || 0);
-        const prot = confirm('¿Marcar esta cuenta como Ahorro Intocable?');
-        state.accounts.push({ id: uid('acc'), name: name.trim(), balance: bal, protected: prot, color: prot ? '#8b5cf6' : '#06b6d4' });
-        saveState(); closeModal(); renderAll();
-        showToast('Cuenta creada', `${name.trim()} agregada.`, '✅');
-      });
+      $('btnAddNewAcc').addEventListener('click', openAddAccountModal);
+      $('setAuditBtn').addEventListener('click', openAuditModal);
       $('setExportJson').addEventListener('click', exportJSON);
       $('setImportJson').addEventListener('click', () => $('jsonFileInput').click());
+      if ($('setRestoreAuto') && autoBak) {
+        $('setRestoreAuto').addEventListener('click', () => {
+          if (!confirm(`¿Restaurar la copia automática guardada (${autoBak.reason})?`)) return;
+          state = autoBak.data;
+          saveState(); closeModal(); renderAll();
+          showToast('Restaurado', 'Se recuperó tu respaldo automático local.', '↩️');
+        });
+      }
       $('setCheckUpdate').addEventListener('click', async () => {
         if (swRegistration) {
           await swRegistration.update();
@@ -2771,7 +3291,8 @@
         }
       });
       $('setReset').addEventListener('click', () => {
-        if (!confirm('¿Seguro que deseas borrar todos los datos locales de este dispositivo? (Haz respaldo JSON antes)')) return;
+        if (!confirm('¿Seguro que deseas borrar todos los datos locales de este dispositivo? (Se guardará una copia de seguridad automática antes)')) return;
+        saveAutoBackup('antes de reiniciar');
         localStorage.removeItem(STORAGE_KEY);
         state = null;
         closeModal();
@@ -2781,7 +3302,9 @@
 
     // Export / Import JSON & CSV
     function exportJSON() {
-      const payload = Object.assign({}, state, { exportedAt: new Date().toISOString() });
+      state.settings.lastExportAt = new Date().toISOString();
+      saveState();
+      const payload = Object.assign({}, state, { exportedAt: state.settings.lastExportAt });
       downloadFile(`mi-lana-respaldo-${todayISO()}.json`, JSON.stringify(payload, null, 2), 'application/json;charset=utf-8');
       showToast('Respaldo descargado', 'Guarda este archivo JSON en un lugar seguro.', '💾');
     }
@@ -2811,6 +3334,7 @@
           data.settings = data.settings || {};
           data.settings.notifications = data.settings.notifications || { enabled: true, leadDays: [7,3,1,0], hour: '09:00', notifiedLog: {} };
           data.transactions = data.transactions || [];
+          if (state) saveAutoBackup('antes de importar JSON');
           state = data;
           saveState();
           closeModal();
@@ -2833,6 +3357,8 @@
       openAdjustDebt,
       undoAdjustment,
       openEditAccount,
+      openAddAccountModal,
+      applyAuditAccount,
       openDebtDetail,
       openEditDebt,
       openAddCharge,
@@ -2853,6 +3379,7 @@
       el.addEventListener('click', () => switchView(el.dataset.nav));
     });
     $('btnHeroProj').addEventListener('click', () => switchView('projection'));
+    $('btnHomeAddAcc').addEventListener('click', openAddAccountModal);
     $('btnQuickExpense').addEventListener('click', () => openTxModal('expense'));
     $('btnQuickIncome').addEventListener('click', () => openTxModal('income'));
     $('btnQuickTransfer').addEventListener('click', () => openTxModal('transfer'));
