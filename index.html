@@ -109,19 +109,45 @@
     .brand-title { font-size: 18px; font-weight: 800; letter-spacing: -0.02em; }
     .brand-status { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
     .dot-ok { width: 8px; height: 8px; border-radius: 50%; background: var(--emerald); box-shadow: 0 0 8px rgba(16,185,129,0.6); }
-    .header-actions { display: flex; align-items: center; gap: 8px; }
+    .header-actions { display: flex; align-items: center; gap: 6px; }
     .date-pill {
       font-size: 11px; font-weight: 600; color: var(--muted);
       background: var(--card); border: 1px solid var(--border);
-      padding: 6px 10px; border-radius: 999px;
+      padding: 6px 9px; border-radius: 999px; white-space: nowrap;
     }
     .icon-btn {
       position: relative;
-      width: 38px; height: 38px; border-radius: 12px;
+      width: 36px; height: 36px; border-radius: 11px;
       background: var(--card); border: 1px solid var(--border);
       display: grid; place-items: center; color: var(--text);
-      transition: transform 0.12s ease, background 0.15s ease;
+      transition: transform 0.12s ease, background 0.15s ease, border-color 0.15s ease;
+      flex-shrink: 0;
     }
+    .icon-btn.active { border-color: var(--primary); background: rgba(99,102,241,0.18); color: #a5b4fc; }
+    body.light .icon-btn.active { color: #4338ca; }
+    .backup-strip {
+      background: rgba(14,165,233,0.12);
+      border: 1px solid rgba(14,165,233,0.34);
+      border-radius: 14px;
+      padding: 10px 13px;
+      margin-bottom: 12px;
+      display: flex; flex-direction: column; gap: 8px;
+      font-size: 12.5px;
+    }
+    .settled-wrap {
+      margin-top: 14px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 12px 13px;
+    }
+    .radio-opt {
+      display: flex; align-items: flex-start; gap: 8px;
+      padding: 8px 10px; border-radius: 11px;
+      background: var(--card-2); border: 1px solid var(--border);
+      font-size: 12.5px; margin-bottom: 7px; cursor: pointer;
+    }
+    .radio-opt input { margin-top: 2px; }
     .icon-btn:active { transform: scale(0.94); }
     .badge-count {
       position: absolute; top: -4px; right: -4px;
@@ -578,6 +604,11 @@
       </div>
       <div class="header-actions">
         <span class="date-pill" id="todayPill">Hoy</span>
+        <button class="icon-btn" id="btnTogglePrivacy" aria-label="Ocultar o mostrar montos" title="Modo privacidad">
+          <svg id="privacyEyeIcon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/>
+          </svg>
+        </button>
         <button class="icon-btn" id="btnOpenNotif" aria-label="Notificaciones">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>
@@ -633,6 +664,7 @@
 
         <div id="overdueContainer"></div>
         <div id="deferredStripContainer"></div>
+        <div id="backupReminderContainer"></div>
 
         <div class="sec-head">
           <div>
@@ -688,6 +720,9 @@
           </div>
         </div>
 
+        <div style="margin-bottom:9px;">
+          <input type="search" id="debtSearch" class="search-input" placeholder="Buscar deuda, tarjeta o nota..." />
+        </div>
         <div class="filter-row" id="debtGroupFilters"></div>
         <div id="debtsList"></div>
       </section>
@@ -727,6 +762,8 @@
 
       <!-- VIEW 5: ANÁLISIS -->
       <section id="view-analysis" class="view">
+        <div class="filter-row" id="analysisPeriodFilters"></div>
+
         <div class="card">
           <div class="sec-title" style="margin-bottom:4px;">Distribución de patrimonio</div>
           <div class="sec-sub" style="margin-bottom:10px;">Disponible real vs Ahorro intocable</div>
@@ -735,14 +772,14 @@
 
         <div class="card">
           <div class="sec-title" style="margin-bottom:4px;">Salidas por categoría</div>
-          <div class="sec-sub" style="margin-bottom:10px;">Gastos y pagos de deuda registrados</div>
+          <div class="sec-sub" id="analysisCatSub" style="margin-bottom:10px;">Gastos y pagos de deuda registrados</div>
           <div id="donutChartWrap" style="display:flex;flex-direction:column;align-items:center;"></div>
           <div id="donutLegend" class="legend-list"></div>
         </div>
 
         <div class="card">
           <div class="sec-title" style="margin-bottom:4px;">Ingresos vs Salidas</div>
-          <div class="sec-sub" style="margin-bottom:10px;">Comparativa del historial registrado</div>
+          <div class="sec-sub" id="analysisIOSub" style="margin-bottom:10px;">Comparativa del periodo seleccionado</div>
           <div id="inOutBars"></div>
         </div>
 
@@ -793,7 +830,7 @@
   (function() {
     'use strict';
 
-    const APP_VERSION = '1.0.4';
+    const APP_VERSION = '1.0.5';
     const STORAGE_KEY = 'mi_lana_pwa_data_v5';
     const AUTO_BACKUP_KEY = 'mi_lana_pwa_autobackup_v5';
     const ACC_COLORS = ['#10b981','#0ea5e9','#6366f1','#8b5cf6','#f43f5e','#f59e0b','#14b8a6','#ec4899'];
@@ -803,16 +840,50 @@
     const DEFAULT_DEBT_GROUPS = ['Tarjeta de crédito','Préstamo','Suscripciones','Servicios','Compras a meses','Otros'];
     const CHART_COLORS = ['#6366f1','#06b6d4','#10b981','#f59e0b','#f43f5e','#8b5cf6','#ec4899','#14b8a6'];
 
+    const CURRENCIES = {
+      MXN: { code: 'MXN', symbol: '$', locale: 'es-MX', label: 'MXN ($ Peso mexicano)' },
+      USD: { code: 'USD', symbol: 'US$', locale: 'en-US', label: 'USD (US$ Dólar)' },
+      EUR: { code: 'EUR', symbol: '€', locale: 'es-ES', label: 'EUR (€ Euro)' },
+      COP: { code: 'COP', symbol: '$', locale: 'es-CO', label: 'COP ($ Peso colombiano)' },
+      ARS: { code: 'ARS', symbol: '$', locale: 'es-AR', label: 'ARS ($ Peso argentino)' },
+      CLP: { code: 'CLP', symbol: '$', locale: 'es-CL', label: 'CLP ($ Peso chileno)' },
+      PEN: { code: 'PEN', symbol: 'S/', locale: 'es-PE', label: 'PEN (S/ Sol peruano)' }
+    };
+    const PAY_FREQS = {
+      semanal: 'Pago semanal',
+      quincenal: 'Pago quincenal',
+      mensual: 'Pago mensual'
+    };
+
     let state = null;
     let currentView = 'home';
     let selectedDebtGroup = 'Todas';
     let selectedHistType = 'all';
+    let selectedAnalysisPeriod = 'month';
     let swRegistration = null;
     let waitingWorker = null;
 
     // Helpers
     const $ = (id) => document.getElementById(id);
-    const fmt = (n) => '$' + Number(n || 0).toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    function getCurrencyCfg() {
+      const code = (state && state.settings && state.settings.currency) || 'MXN';
+      return CURRENCIES[code] || CURRENCIES.MXN;
+    }
+    function getPayFreqLabel() {
+      const freq = (state && state.settings && state.settings.payFrequency) || 'semanal';
+      return PAY_FREQS[freq] || PAY_FREQS.semanal;
+    }
+    function isPrivacyOn() {
+      return !!(state && state.settings && state.settings.privacyMode);
+    }
+    function fmtRaw(n) {
+      const cfg = getCurrencyCfg();
+      return cfg.symbol + Number(n || 0).toLocaleString(cfg.locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+    function fmt(n) {
+      if (isPrivacyOn()) return getCurrencyCfg().symbol + '••••';
+      return fmtRaw(n);
+    }
     const round2 = (n) => Math.round((Number(n) + Number.EPSILON) * 100) / 100;
     const uid = (p) => p + '_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6);
 
@@ -878,6 +949,8 @@
         settings: {
           theme: 'dark',
           currency: 'MXN',
+          payFrequency: 'semanal',
+          privacyMode: false,
           weeklyPayAmount: 0,
           notifications: { enabled: true, leadDays: [7, 3, 1, 0], hour: '09:00', notifiedLog: {} }
         },
@@ -899,8 +972,18 @@
         if (!parsed || !Array.isArray(parsed.accounts)) return null;
         parsed.settings = parsed.settings || {};
         parsed.settings.notifications = parsed.settings.notifications || { enabled: true, leadDays: [7, 3, 1, 0], hour: '09:00', notifiedLog: {} };
+        parsed.settings.currency = parsed.settings.currency || 'MXN';
+        parsed.settings.payFrequency = parsed.settings.payFrequency || 'semanal';
+        parsed.settings.privacyMode = !!parsed.settings.privacyMode;
         parsed.transactions = parsed.transactions || [];
         parsed.debts = parsed.debts || [];
+        // Backfill account name snapshots so history never loses labels if an account is later deleted
+        const accMap = {};
+        parsed.accounts.forEach(a => { accMap[a.id] = a.name; });
+        parsed.transactions.forEach(t => {
+          if (!t.accountName && t.accountId && accMap[t.accountId]) t.accountName = accMap[t.accountId];
+          if (!t.toAccountName && t.toAccountId && accMap[t.toAccountId]) t.toAccountName = accMap[t.toAccountId];
+        });
         return parsed;
       } catch (e) {
         return null;
@@ -1038,12 +1121,23 @@
     function getAccountById(id) {
       return (state.accounts || []).find(a => a.id === id) || null;
     }
-
+    function getActiveAccounts() {
+      return (state.accounts || []).filter(a => !a.archived);
+    }
+    function getArchivedAccounts() {
+      return (state.accounts || []).filter(a => !!a.archived);
+    }
+    function getTxAccountLabel(accId, snapshotName) {
+      if (accId === 'external') return 'Tarjeta externa';
+      const acc = getAccountById(accId);
+      if (acc) return acc.archived ? `${acc.name} (archivada)` : acc.name;
+      return snapshotName || 'Cuenta eliminada';
+    }
     function getDisponible() {
-      return round2((state.accounts || []).filter(a => !a.protected).reduce((s, a) => s + Number(a.balance || 0), 0));
+      return round2(getActiveAccounts().filter(a => !a.protected).reduce((s, a) => s + Number(a.balance || 0), 0));
     }
     function getProtectedTotal() {
-      return round2((state.accounts || []).filter(a => a.protected).reduce((s, a) => s + Number(a.balance || 0), 0));
+      return round2(getActiveAccounts().filter(a => a.protected).reduce((s, a) => s + Number(a.balance || 0), 0));
     }
 
     // Alerts & Notifications (ignores deferred/paused items)
@@ -1172,17 +1266,17 @@
         lines.push(`UID:${item.id}@milana.local`);
         lines.push(`DTSTART:${dt}T${hourStr}`);
         lines.push(`DTEND:${dt}T${hourStr}`);
-        lines.push(`SUMMARY:Pago ${debt.name} (${fmt(remaining)})`);
-        lines.push(`DESCRIPTION:Grupo: ${debt.group}\\nCuota: ${item.label}\\nRestante: ${fmt(remaining)}`);
+        lines.push(`SUMMARY:Pago ${debt.name} (${fmtRaw(remaining)})`);
+        lines.push(`DESCRIPTION:Grupo: ${debt.group}\\nCuota: ${item.label}\\nRestante: ${fmtRaw(remaining)}`);
         lines.push('BEGIN:VALARM');
         lines.push('ACTION:DISPLAY');
         lines.push('TRIGGER:-P1D');
-        lines.push(`DESCRIPTION:Mañana vence ${debt.name} (${fmt(remaining)})`);
+        lines.push(`DESCRIPTION:Mañana vence ${debt.name} (${fmtRaw(remaining)})`);
         lines.push('END:VALARM');
         lines.push('BEGIN:VALARM');
         lines.push('ACTION:DISPLAY');
         lines.push('TRIGGER:-PT0M');
-        lines.push(`DESCRIPTION:Hoy vence ${debt.name} (${fmt(remaining)})`);
+        lines.push(`DESCRIPTION:Hoy vence ${debt.name} (${fmtRaw(remaining)})`);
         lines.push('END:VALARM');
         lines.push('END:VEVENT');
       });
@@ -1228,6 +1322,15 @@
       $('mainApp').classList.remove('hidden');
       $('bottomNav').classList.remove('hidden');
       applyTheme();
+      const pBtn = $('btnTogglePrivacy');
+      const pIcon = $('privacyEyeIcon');
+      if (pBtn && pIcon) {
+        const priv = isPrivacyOn();
+        pBtn.classList.toggle('active', priv);
+        pIcon.innerHTML = priv
+          ? '<path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"/><path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61"/><line x1="2" x2="22" y1="2" y2="22"/>'
+          : '<path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/>';
+      }
 
       const alerts = computeActiveAlerts();
       const urgentCount = alerts.filter(a => a.type !== 'preview').length;
@@ -1298,8 +1401,29 @@
         $('deferredStripContainer').innerHTML = '';
       }
 
-      // Accounts Grid
-      $('accountsGrid').innerHTML = state.accounts.map(acc => `
+      // 14-day backup reminder (especially helpful on iOS Safari)
+      const snoozeUntil = state.settings.backupSnoozeUntil || '';
+      const lastExpISO = state.settings.lastExportAt ? state.settings.lastExportAt.slice(0, 10) : '';
+      const txDates = (state.transactions || []).map(t => t.date).filter(Boolean).sort();
+      const refBackupDate = lastExpISO || txDates[0] || today;
+      const daysSinceBackup = diffDays(today, refBackupDate);
+      const showBackupWarn = (!snoozeUntil || today >= snoozeUntil) && daysSinceBackup >= 14 && (state.transactions.length > 0 || state.debts.length > 0);
+      if (showBackupWarn) {
+        $('backupReminderContainer').innerHTML = `
+          <div class="backup-strip">
+            <div>💾 <strong>Respaldo recomendado:</strong> Llevas ${daysSinceBackup} días sin descargar una copia JSON de tus datos.</div>
+            <div style="display:flex;gap:7px;flex-wrap:wrap;">
+              <button type="button" class="btn-sm btn-primary" onclick="window.ML.exportJSONNow()">⬇ Respaldar ahora</button>
+              <button type="button" class="btn-sm btn-secondary" onclick="window.ML.snoozeBackup()">Recordar en 7 días</button>
+            </div>
+          </div>`;
+      } else {
+        $('backupReminderContainer').innerHTML = '';
+      }
+
+      // Accounts Grid (active accounts only)
+      const activeAccs = getActiveAccounts();
+      $('accountsGrid').innerHTML = activeAccs.map(acc => `
         <button type="button" class="acc-card ${acc.protected ? 'protected' : ''}" onclick="window.ML.openEditAccount('${acc.id}')">
           <div class="acc-top">
             <span class="acc-dot" style="background:${esc(acc.color || '#6366f1')}"></span>
@@ -1443,26 +1567,91 @@
         <button type="button" class="chip ${selectedDebtGroup === g ? 'active' : ''}" onclick="window.ML.setDebtGroup('${esc(g)}')">${esc(g)}</button>
       `).join('');
 
+      const q = ($('debtSearch') ? $('debtSearch').value : '').trim().toLowerCase();
       let filtered = state.debts;
       if (selectedDebtGroup === '⏸️ Aplazadas') {
-        filtered = state.debts.filter(d => d.schedule.some(i => i.deferred && (i.amount - (i.paid||0)) > 0.005));
+        filtered = filtered.filter(d => d.schedule.some(i => i.deferred && (i.amount - (i.paid||0)) > 0.005));
       } else if (selectedDebtGroup !== 'Todas') {
-        filtered = state.debts.filter(d => d.group === selectedDebtGroup);
+        filtered = filtered.filter(d => d.group === selectedDebtGroup);
+      }
+      if (q) {
+        filtered = filtered.filter(d => `${d.name || ''} ${d.group || ''} ${d.note || ''}`.toLowerCase().includes(q));
       }
 
       if (!filtered.length) {
-        $('debtsList').innerHTML = `<div class="card empty-msg">No hay deudas en esta categoría.</div>`;
+        $('debtsList').innerHTML = `<div class="card empty-msg">No hay deudas con estos filtros.</div>`;
         return;
       }
 
-      const byGroup = {};
+      const today = todayISO();
+      const renderDebtCard = (d) => {
+        const dTot = round2(d.schedule.reduce((s, i) => s + Number(i.amount), 0));
+        const dPaid = round2(d.schedule.reduce((s, i) => s + Number(i.paid || 0), 0));
+        const dRem = round2(Math.max(0, dTot - dPaid));
+        const dPct = dTot > 0 ? Math.min(100, Math.round((dPaid / dTot) * 100)) : 100;
+        const unpaidList = d.schedule.filter(i => (i.amount - (i.paid||0)) > 0.005);
+        const activeUnpaid = unpaidList.filter(i => !i.deferred);
+        const deferredUnpaid = unpaidList.filter(i => i.deferred);
+        const targetItem = activeUnpaid[0] || deferredUnpaid[0] || null;
+        const allDeferred = unpaidList.length > 0 && activeUnpaid.length === 0;
+        const isOverdue = activeUnpaid[0] && diffDays(activeUnpaid[0].dueDate, today) < 0;
+        const paidCount = d.schedule.filter(i => (i.amount - (i.paid||0)) <= 0.005).length;
+        const interestTot = getDebtInterestTotal(d);
+        const wasRescheduled = targetItem && targetItem.originalDueDate && targetItem.originalDueDate !== targetItem.dueDate;
+
+        return `
+          <div class="debt-card ${allDeferred ? 'is-deferred' : ''}">
+            <div class="debt-top">
+              <div style="min-width:0;">
+                <div class="debt-name">${esc(d.name)}</div>
+                ${d.note ? `<div class="debt-note">${esc(d.note)}</div>` : ''}
+              </div>
+              <div class="debt-rem">
+                ${dRem <= 0.005 ? '<span class="pill-ok">Al corriente</span>' : fmt(dRem)}
+              </div>
+            </div>
+            <div class="debt-badges">
+              ${isOverdue ? '<span class="pill-red">Vencido</span>' : ''}
+              ${allDeferred ? '<span class="pill-violet">⏸️ Aplazada sin fecha</span>' : (deferredUnpaid.length ? `<span class="pill-violet">⏸️ ${deferredUnpaid.length} aplazada${deferredUnpaid.length===1?'':'s'}</span>` : '')}
+              ${wasRescheduled ? `<span class="pill-violet">📅 Movida (orig. ${fmtShortDate(targetItem.originalDueDate)})</span>` : ''}
+              ${interestTot > 0 ? `<span class="pill-amber">📈 +${fmt(interestTot)} interés</span>` : ''}
+            </div>
+            ${allDeferred && targetItem && targetItem.deferredNote ? `<div class="debt-note" style="margin-top:5px;color:#c4b5fd;">Nota: ${esc(targetItem.deferredNote)}</div>` : ''}
+            <div class="pbar"><div class="pbar-fill" style="width:${dPct}%"></div></div>
+            <div class="debt-meta-row">
+              <span>Pagado: ${fmt(dPaid)} (${paidCount}/${d.schedule.length})</span>
+              <span>${activeUnpaid[0]
+                ? `Próx: ${fmtShortDate(activeUnpaid[0].dueDate)} (${fmt(round2(activeUnpaid[0].amount - (activeUnpaid[0].paid||0)))})`
+                : (allDeferred ? 'En pausa · Sin fecha límite' : 'Liquidado')}</span>
+            </div>
+            <div class="debt-actions">
+              ${targetItem ? `<button type="button" class="btn-sm btn-primary" onclick="window.ML.openPayDebt('${d.id}','${targetItem.id}')">Abonar</button>` : ''}
+              ${targetItem ? (targetItem.deferred
+                ? `<button type="button" class="btn-sm btn-violet" onclick="window.ML.openDeferDebt('${d.id}','${targetItem.id}')">▶ Reactivar</button>`
+                : `<button type="button" class="btn-sm btn-secondary" onclick="window.ML.openDeferDebt('${d.id}','${targetItem.id}')">⏸️ Aplazar</button>`) : ''}
+              ${targetItem ? `<button type="button" class="btn-sm btn-secondary" onclick="window.ML.openAdjustDebt('${d.id}','${targetItem.id}')">📈 Interés / Monto</button>` : ''}
+              <button type="button" class="btn-sm btn-emerald" onclick="window.ML.openAddCharge('${d.id}')">+ Cargo</button>
+              <button type="button" class="btn-sm btn-secondary" onclick="window.ML.openDebtDetail('${d.id}')">Cuotas (${d.schedule.length})</button>
+              <button type="button" class="btn-sm btn-secondary" onclick="window.ML.openEditDebt('${d.id}')">Editar</button>
+            </div>
+          </div>`;
+      };
+
+      const activeDebts = [];
+      const settledDebts = [];
       filtered.forEach(d => {
+        const rem = round2(d.schedule.reduce((a, i) => a + Math.max(0, Number(i.amount) - Number(i.paid || 0)), 0));
+        if (rem > 0.005) activeDebts.push(d);
+        else settledDebts.push(d);
+      });
+
+      const byGroup = {};
+      activeDebts.forEach(d => {
         if (!byGroup[d.group]) byGroup[d.group] = [];
         byGroup[d.group].push(d);
       });
 
-      const today = todayISO();
-      $('debtsList').innerHTML = Object.keys(byGroup).map(g => {
+      let htmlOut = Object.keys(byGroup).map(g => {
         const list = byGroup[g];
         const gRem = round2(list.reduce((s, d) => s + d.schedule.reduce((a, i) => a + Math.max(0, i.amount - (i.paid||0)), 0), 0));
         return `
@@ -1470,60 +1659,28 @@
             <span class="group-title">${esc(g)}</span>
             <span class="sec-sub" style="font-weight:700;">Restante: ${fmt(gRem)}</span>
           </div>
-          ${list.map(d => {
-            const dTot = round2(d.schedule.reduce((s, i) => s + Number(i.amount), 0));
-            const dPaid = round2(d.schedule.reduce((s, i) => s + Number(i.paid || 0), 0));
-            const dRem = round2(Math.max(0, dTot - dPaid));
-            const dPct = dTot > 0 ? Math.min(100, Math.round((dPaid / dTot) * 100)) : 100;
-            const unpaidList = d.schedule.filter(i => (i.amount - (i.paid||0)) > 0.005);
-            const activeUnpaid = unpaidList.filter(i => !i.deferred);
-            const deferredUnpaid = unpaidList.filter(i => i.deferred);
-            const targetItem = activeUnpaid[0] || deferredUnpaid[0] || null;
-            const allDeferred = unpaidList.length > 0 && activeUnpaid.length === 0;
-            const isOverdue = activeUnpaid[0] && diffDays(activeUnpaid[0].dueDate, today) < 0;
-            const paidCount = d.schedule.filter(i => (i.amount - (i.paid||0)) <= 0.005).length;
-            const interestTot = getDebtInterestTotal(d);
-            const wasRescheduled = targetItem && targetItem.originalDueDate && targetItem.originalDueDate !== targetItem.dueDate;
-
-            return `
-              <div class="debt-card ${allDeferred ? 'is-deferred' : ''}">
-                <div class="debt-top">
-                  <div style="min-width:0;">
-                    <div class="debt-name">${esc(d.name)}</div>
-                    ${d.note ? `<div class="debt-note">${esc(d.note)}</div>` : ''}
-                  </div>
-                  <div class="debt-rem">
-                    ${dRem <= 0.005 ? '<span class="pill-ok">Al corriente</span>' : fmt(dRem)}
-                  </div>
-                </div>
-                <div class="debt-badges">
-                  ${isOverdue ? '<span class="pill-red">Vencido</span>' : ''}
-                  ${allDeferred ? '<span class="pill-violet">⏸️ Aplazada sin fecha</span>' : (deferredUnpaid.length ? `<span class="pill-violet">⏸️ ${deferredUnpaid.length} aplazada${deferredUnpaid.length===1?'':'s'}</span>` : '')}
-                  ${wasRescheduled ? `<span class="pill-violet">📅 Movida (orig. ${fmtShortDate(targetItem.originalDueDate)})</span>` : ''}
-                  ${interestTot > 0 ? `<span class="pill-amber">📈 +${fmt(interestTot)} interés</span>` : ''}
-                </div>
-                ${allDeferred && targetItem && targetItem.deferredNote ? `<div class="debt-note" style="margin-top:5px;color:#c4b5fd;">Nota: ${esc(targetItem.deferredNote)}</div>` : ''}
-                <div class="pbar"><div class="pbar-fill" style="width:${dPct}%"></div></div>
-                <div class="debt-meta-row">
-                  <span>Pagado: ${fmt(dPaid)} (${paidCount}/${d.schedule.length})</span>
-                  <span>${activeUnpaid[0]
-                    ? `Próx: ${fmtShortDate(activeUnpaid[0].dueDate)} (${fmt(round2(activeUnpaid[0].amount - (activeUnpaid[0].paid||0)))})`
-                    : (allDeferred ? 'En pausa · Sin fecha límite' : 'Liquidado')}</span>
-                </div>
-                <div class="debt-actions">
-                  ${targetItem ? `<button type="button" class="btn-sm btn-primary" onclick="window.ML.openPayDebt('${d.id}','${targetItem.id}')">Abonar</button>` : ''}
-                  ${targetItem ? (targetItem.deferred
-                    ? `<button type="button" class="btn-sm btn-violet" onclick="window.ML.openDeferDebt('${d.id}','${targetItem.id}')">▶ Reactivar</button>`
-                    : `<button type="button" class="btn-sm btn-secondary" onclick="window.ML.openDeferDebt('${d.id}','${targetItem.id}')">⏸️ Aplazar</button>`) : ''}
-                  ${targetItem ? `<button type="button" class="btn-sm btn-secondary" onclick="window.ML.openAdjustDebt('${d.id}','${targetItem.id}')">📈 Interés / Monto</button>` : ''}
-                  ${d.group === 'Dinero Plus' ? `<button type="button" class="btn-sm btn-emerald" onclick="window.ML.openAddCharge('${d.id}')">+ Cargo</button>` : ''}
-                  <button type="button" class="btn-sm btn-secondary" onclick="window.ML.openDebtDetail('${d.id}')">Cuotas (${d.schedule.length})</button>
-                  <button type="button" class="btn-sm btn-secondary" onclick="window.ML.openEditDebt('${d.id}')">Editar</button>
-                </div>
-              </div>`;
-          }).join('')}
+          ${list.map(renderDebtCard).join('')}
         `;
       }).join('');
+
+      if (settledDebts.length) {
+        const autoOpen = activeDebts.length === 0 || !!q;
+        htmlOut += `
+          <div class="settled-wrap">
+            <button type="button" class="tl-head" onclick="document.getElementById('settledDebtsBody').classList.toggle('open')">
+              <div class="tl-body">
+                <div class="tl-title">✅ Liquidadas / Al corriente (${settledDebts.length})</div>
+                <div class="tl-sub">Toca para ver historial o agregar un nuevo cargo</div>
+              </div>
+              <span class="pill-ok">Historial</span>
+            </button>
+            <div id="settledDebtsBody" class="tl-details ${autoOpen ? 'open' : ''}" style="border-left:none;padding-left:0;margin-top:10px;">
+              ${settledDebts.map(renderDebtCard).join('')}
+            </div>
+          </div>`;
+      }
+
+      $('debtsList').innerHTML = htmlOut;
     }
 
     function renderProjection() {
@@ -1569,7 +1726,7 @@
           const isCur = m === todayYM;
           const fill = isPast ? '#f43f5e' : (isCur ? '#f59e0b' : '#6366f1');
           const label = MONTH_ES[Number(m.slice(5)) - 1] + ' ' + m.slice(2, 4);
-          const shortVal = val >= 1000 ? '$' + (val / 1000).toFixed(1) + 'k' : '$' + Math.round(val);
+          const shortVal = isPrivacyOn() ? '•••' : (val >= 1000 ? getCurrencyCfg().symbol + (val / 1000).toFixed(1) + 'k' : getCurrencyCfg().symbol + Math.round(val));
           return `
             <g style="cursor:pointer" onclick="document.getElementById('pm_${m}').scrollIntoView({behavior:'smooth',block:'center'});document.getElementById('pmd_${m}').classList.add('open');">
               <rect x="${x}" y="${y}" width="${barW}" height="${h}" rx="8" fill="${fill}" opacity="0.92"/>
@@ -1672,8 +1829,8 @@
           if (accSel.value !== 'all' && t.accountId !== accSel.value && t.toAccountId !== accSel.value) return false;
           if (mSel.value !== 'all' && !(t.date || '').startsWith(mSel.value)) return false;
           if (q) {
-            const acc = getAccountById(t.accountId);
-            const hay = `${t.note || ''} ${t.category || ''} ${acc ? acc.name : ''}`.toLowerCase();
+            const accName = getTxAccountLabel(t.accountId, t.accountName);
+            const hay = `${t.note || ''} ${t.category || ''} ${accName}`.toLowerCase();
             if (!hay.includes(q)) return false;
           }
           return true;
@@ -1688,15 +1845,14 @@
       }
 
       $('historyList').innerHTML = filtered.map(t => {
-        const acc = getAccountById(t.accountId);
-        const toAcc = getAccountById(t.toAccountId);
-        const accLabel = t.accountId === 'external' ? 'Tarjeta externa' : (acc ? acc.name : 'Cuenta');
+        const accLabel = getTxAccountLabel(t.accountId, t.accountName);
+        const toAccLabel = getTxAccountLabel(t.toAccountId, t.toAccountName);
         let ico = '💸', bg = 'rgba(244,63,94,0.16)', col = 'var(--rose)', sign = '-';
         if (t.type === 'income') { ico = '💰'; bg = 'rgba(16,185,129,0.16)'; col = 'var(--emerald)'; sign = '+'; }
         if (t.type === 'transfer') { ico = '⇄'; bg = 'rgba(14,165,233,0.16)'; col = 'var(--cyan)'; sign = ''; }
         if (t.type === 'debt_payment') { ico = '🧾'; bg = 'rgba(245,158,11,0.16)'; col = 'var(--amber)'; sign = '-'; }
         const sub = t.type === 'transfer'
-          ? `${fmtShortDate(t.date)} · ${accLabel} → ${toAcc ? toAcc.name : ''}`
+          ? `${fmtShortDate(t.date)} · ${accLabel} → ${toAccLabel}`
           : `${fmtShortDate(t.date)} · ${t.category || 'General'} · ${accLabel}`;
         return `
           <div class="tx-item">
@@ -1714,6 +1870,37 @@
     }
 
     function renderAnalysis() {
+      const periods = [
+        { id: 'month', label: 'Este mes' },
+        { id: 'prev_month', label: 'Mes pasado' },
+        { id: 'week', label: 'Últimos 7 días' },
+        { id: 'all', label: 'Todo' }
+      ];
+      $('analysisPeriodFilters').innerHTML = periods.map(p => `
+        <button type="button" class="chip ${selectedAnalysisPeriod === p.id ? 'active' : ''}" onclick="window.ML.setAnalysisPeriod('${p.id}')">${p.label}</button>
+      `).join('');
+
+      const today = todayISO();
+      const curYM = today.slice(0, 7);
+      const prevDate = addMonthsISO(today.slice(0, 8) + '01', -1);
+      const prevYM = prevDate.slice(0, 7);
+      const weekStart = addDaysISO(today, -6);
+
+      let periodLabel = 'Todo el historial';
+      const periodTxs = state.transactions.filter(t => {
+        const dt = t.date || '';
+        if (selectedAnalysisPeriod === 'month') return dt.startsWith(curYM);
+        if (selectedAnalysisPeriod === 'prev_month') return dt.startsWith(prevYM);
+        if (selectedAnalysisPeriod === 'week') return dt >= weekStart && dt <= today;
+        return true;
+      });
+      if (selectedAnalysisPeriod === 'month') periodLabel = fmtMonthLabel(curYM);
+      if (selectedAnalysisPeriod === 'prev_month') periodLabel = fmtMonthLabel(prevYM);
+      if (selectedAnalysisPeriod === 'week') periodLabel = `Del ${fmtShortDate(weekStart)} al ${fmtShortDate(today)}`;
+
+      if ($('analysisCatSub')) $('analysisCatSub').textContent = `Gastos y pagos de deuda · ${periodLabel}`;
+      if ($('analysisIOSub')) $('analysisIOSub').textContent = `Flujo del periodo · ${periodLabel}`;
+
       const disp = getDisponible();
       const prot = getProtectedTotal();
       const tot = Math.max(0.01, disp + prot);
@@ -1730,7 +1917,7 @@
           <span><strong style="color:#a78bfa;">Intocable:</strong> ${fmt(prot)} (${protPct}%)</span>
         </div>`;
 
-      const outTxs = state.transactions.filter(t => t.type === 'expense' || t.type === 'debt_payment');
+      const outTxs = periodTxs.filter(t => t.type === 'expense' || t.type === 'debt_payment');
       const byCat = {};
       outTxs.forEach(t => {
         const c = t.category || 'Otros';
@@ -1740,7 +1927,7 @@
       const sumOut = round2(cats.reduce((s, [, v]) => s + v, 0));
 
       if (!cats.length) {
-        $('donutChartWrap').innerHTML = `<div class="empty-msg">Registra gastos para ver la gráfica por categoría.</div>`;
+        $('donutChartWrap').innerHTML = `<div class="empty-msg">Sin gastos registrados en ${esc(periodLabel)}.</div>`;
         $('donutLegend').innerHTML = '';
       } else {
         const R = 64, C = 2 * Math.PI * R;
@@ -1770,16 +1957,21 @@
           </div>`).join('');
       }
 
-      const sumIn = round2(state.transactions.filter(t => t.type === 'income').reduce((s, t) => s + Number(t.amount || 0), 0));
+      const sumIn = round2(periodTxs.filter(t => t.type === 'income').reduce((s, t) => s + Number(t.amount || 0), 0));
+      const netFlow = round2(sumIn - sumOut);
       const maxIO = Math.max(sumIn, sumOut, 1);
       $('inOutBars').innerHTML = `
         <div style="margin-bottom:10px;">
           <div style="display:flex;justify-content:space-between;font-size:12.5px;margin-bottom:4px;"><span>Ingresos</span><strong class="text-emerald">${fmt(sumIn)}</strong></div>
           <div class="pbar" style="height:10px;"><div class="pbar-fill" style="width:${Math.round((sumIn/maxIO)*100)}%;background:#10b981;"></div></div>
         </div>
-        <div>
+        <div style="margin-bottom:10px;">
           <div style="display:flex;justify-content:space-between;font-size:12.5px;margin-bottom:4px;"><span>Gastos y pagos</span><strong class="text-rose">${fmt(sumOut)}</strong></div>
           <div class="pbar" style="height:10px;"><div class="pbar-fill" style="width:${Math.round((sumOut/maxIO)*100)}%;background:#f43f5e;"></div></div>
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:center;padding-top:8px;border-top:1px solid var(--border);font-size:13px;">
+          <span class="text-muted">Balance neto del periodo</span>
+          <strong class="${netFlow >= 0 ? 'text-emerald' : 'text-rose'}">${netFlow >= 0 ? '+' : ''}${fmt(netFlow)}</strong>
         </div>`;
     }
 
@@ -1796,18 +1988,24 @@
     });
 
     function accountOptionsHTML(defaultId, includeExternal = false) {
-      let html = state.accounts.map(a =>
-        `<option value="${a.id}" ${a.id === defaultId ? 'selected' : ''}>${a.protected ? '🔒 ' : ''}${esc(a.name)} (${fmt(a.balance)})</option>`
+      const list = getActiveAccounts().slice();
+      if (defaultId && defaultId !== 'external' && !list.some(a => a.id === defaultId)) {
+        const archivedAcc = getAccountById(defaultId);
+        if (archivedAcc) list.push(archivedAcc);
+      }
+      let html = list.map(a =>
+        `<option value="${a.id}" ${a.id === defaultId ? 'selected' : ''}>${a.protected ? '🔒 ' : ''}${esc(a.name)}${a.archived ? ' [Archivada]' : ''} (${fmt(a.balance)})</option>`
       ).join('');
       if (includeExternal) {
-        html += `<option value="external">💳 Tarjeta externa (no descuenta de mis cuentas)</option>`;
+        html += `<option value="external" ${defaultId === 'external' ? 'selected' : ''}>💳 Tarjeta externa (no descuenta de mis cuentas)</option>`;
       }
       return html;
     }
 
     function firstUnprotectedAccountId() {
-      const a = state.accounts.find(x => !x.protected);
-      return a ? a.id : (state.accounts[0] ? state.accounts[0].id : 'external');
+      const active = getActiveAccounts();
+      const a = active.find(x => !x.protected);
+      return a ? a.id : (active[0] ? active[0].id : 'external');
     }
 
     // Modal: Add Transaction (with multi-account split mode for Income!)
@@ -1816,7 +2014,8 @@
       const defAcc = firstUnprotectedAccountId();
       const weekly = Number(state.settings.weeklyPayAmount || 0);
       const lastSplit = (state.settings && state.settings.lastIncomeSplit) || null;
-      const canSplit = type === 'income' && state.accounts.length >= 2;
+      const activeAccs = getActiveAccounts();
+      const canSplit = type === 'income' && activeAccs.length >= 2;
       let incomeMode = 'single'; // 'single' | 'split'
 
       openModal(`
@@ -1831,13 +2030,13 @@
           </div>` : ''}
         ${type === 'income' && (weekly > 0 || (canSplit && lastSplit)) ? `
           <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px;">
-            ${weekly > 0 ? `<button type="button" class="chip active" id="btnChipWeekly">⚡ +${fmt(weekly)} Pago semanal</button>` : ''}
+            ${weekly > 0 ? `<button type="button" class="chip active" id="btnChipWeekly">⚡ +${fmt(weekly)} ${esc(getPayFreqLabel())}</button>` : ''}
             ${canSplit && lastSplit ? `<button type="button" class="chip" id="btnChipLastSplit">🔁 Repetir último reparto</button>` : ''}
           </div>` : ''}
         <form id="txForm">
           <div class="row-2">
             <div class="field">
-              <label id="txAmtLabel">${type==='income' ? 'Monto total (MXN)' : 'Monto (MXN)'}</label>
+              <label id="txAmtLabel">${type==='income' ? `Monto total (${getCurrencyCfg().code})` : `Monto (${getCurrencyCfg().code})`}</label>
               <input id="txAmt" type="number" step="0.01" min="0.01" required class="field-input" placeholder="0.00" />
             </div>
             <div class="field">
@@ -1860,7 +2059,7 @@
             ${type === 'transfer' ? `
               <div class="field">
                 <label>Cuenta destino</label>
-                <select id="txToAcc" class="field-select">${accountOptionsHTML(state.accounts[1] ? state.accounts[1].id : defAcc)}</select>
+                <select id="txToAcc" class="field-select">${accountOptionsHTML(activeAccs[1] ? activeAccs[1].id : defAcc)}</select>
               </div>` : ''}
           </div>
 
@@ -1876,7 +2075,7 @@
                 <button type="button" id="btnSplitClear" class="sec-link" style="font-size:11.5px;">Limpiar</button>
               </div>
               <div class="split-list">
-                ${state.accounts.map(a => `
+                ${activeAccs.map(a => `
                   <div class="split-row">
                     <div style="min-width:0;">
                       <div class="split-acc-name">${a.protected ? '🔒 ' : ''}${esc(a.name)}</div>
@@ -1993,7 +2192,7 @@
       if ($('btnChipWeekly')) {
         $('btnChipWeekly').addEventListener('click', () => {
           $('txAmt').value = weekly;
-          if (!$('txNote').value.trim()) $('txNote').value = 'Pago semanal';
+          if (!$('txNote').value.trim()) $('txNote').value = getPayFreqLabel();
           if ($('txCat')) $('txCat').value = 'Sueldo';
           updateSplitUI();
         });
@@ -2064,6 +2263,7 @@
               amount: sp.amount,
               date,
               accountId: acc.id,
+              accountName: acc.name,
               toAccountId: null,
               category: cat,
               note: splits.length > 1 ? `${baseNote} (reparto)` : baseNote,
@@ -2097,21 +2297,21 @@
           toAcc.balance = round2(toAcc.balance + amt);
           state.transactions.push({
             id: uid('tx'), type: 'transfer', amount: amt, date,
-            accountId: acc.id, toAccountId: toAcc.id, category: 'Transferencia',
+            accountId: acc.id, accountName: acc.name, toAccountId: toAcc.id, toAccountName: toAcc.name, category: 'Transferencia',
             note: note || `Transferencia a ${toAcc.name}`
           });
         } else if (type === 'income') {
           acc.balance = round2(acc.balance + amt);
           state.transactions.push({
             id: uid('tx'), type: 'income', amount: amt, date,
-            accountId: acc.id, toAccountId: null, category: $('txCat').value,
+            accountId: acc.id, accountName: acc.name, toAccountId: null, category: $('txCat').value,
             note: note || 'Ingreso'
           });
         } else {
           acc.balance = round2(acc.balance - amt);
           state.transactions.push({
             id: uid('tx'), type: 'expense', amount: amt, date,
-            accountId: acc.id, toAccountId: null, category: $('txCat').value,
+            accountId: acc.id, accountName: acc.name, toAccountId: null, category: $('txCat').value,
             note: note || $('txCat').value
           });
         }
@@ -2161,6 +2361,12 @@
           <div class="field">
             <label>${tx.type === 'transfer' ? 'Cuenta origen' : 'Cuenta'}</label>
             <select id="etAcc" class="field-select">${accountOptionsHTML(tx.accountId, includeExt)}</select>
+          </div>
+          <div id="etProtWarn" class="warn-box hidden">
+            ⚠️ <strong>Cuenta intocable:</strong> Estás reasignando esta salida a tu ahorro protegido.
+            <label style="display:flex;align-items:center;gap:6px;margin-top:6px;color:inherit;">
+              <input type="checkbox" id="etProtConfirm" /> Confirmo que es una emergencia
+            </label>
           </div>
           ${tx.type === 'transfer' ? `
             <div class="field">
@@ -2214,12 +2420,28 @@
         }
       };
 
+      const checkEtProt = () => {
+        if (tx.type === 'income') return;
+        const newAcc = getAccountById($('etAcc').value);
+        const showWarn = !!(newAcc && newAcc.protected && newAcc.id !== tx.accountId);
+        $('etProtWarn').classList.toggle('hidden', !showWarn);
+      };
+      $('etAcc').addEventListener('change', checkEtProt);
+      checkEtProt();
+
       $('editTxForm').addEventListener('submit', (e) => {
         e.preventDefault();
         const newAmt = round2($('etAmt').value);
         if (!(newAmt > 0)) return;
         const newAccId = $('etAcc').value;
         const newToAccId = tx.type === 'transfer' ? $('etToAcc').value : null;
+        if (tx.type !== 'income' && newAccId !== tx.accountId) {
+          const targetAcc = getAccountById(newAccId);
+          if (targetAcc && targetAcc.protected && !$('etProtConfirm').checked) {
+            showToast('Cuenta protegida', 'Marca la confirmación de emergencia para mover este gasto a tu ahorro.', '🔒');
+            return;
+          }
+        }
         if (tx.type === 'transfer' && newAccId === newToAccId) {
           showToast('Elige otra cuenta', 'Origen y destino deben ser distintos.', '⚠️');
           return;
@@ -2244,7 +2466,13 @@
         tx.amount = newAmt;
         tx.date = $('etDate').value;
         tx.accountId = newAccId;
-        if (tx.type === 'transfer') tx.toAccountId = newToAccId;
+        const nAcc = getAccountById(newAccId);
+        tx.accountName = newAccId === 'external' ? 'Tarjeta externa' : (nAcc ? nAcc.name : tx.accountName);
+        if (tx.type === 'transfer') {
+          tx.toAccountId = newToAccId;
+          const nTo = getAccountById(newToAccId);
+          tx.toAccountName = nTo ? nTo.name : tx.toAccountName;
+        }
         tx.category = $('etCat').value;
         tx.note = $('etNote').value.trim();
 
@@ -2364,6 +2592,7 @@
             amount: bal,
             date: todayISO(),
             accountId: accId,
+            accountName: name,
             toAccountId: null,
             category: prot ? 'Ahorro' : 'Otros',
             note: `Saldo inicial · ${name}`
@@ -2375,10 +2604,13 @@
       });
     }
 
-    // Modal: Edit Account
+    // Modal: Edit Account (with clean manual balance adjustment & archive option)
     function openEditAccount(accId) {
       const acc = getAccountById(accId);
       if (!acc) return;
+      const oldBal = round2(acc.balance);
+      const activeCount = getActiveAccounts().length;
+
       openModal(`
         <div class="modal-head">
           <span class="modal-title">Editar cuenta</span>
@@ -2390,33 +2622,116 @@
             <input id="eaName" type="text" value="${esc(acc.name)}" class="field-input" required />
           </div>
           <div class="field">
-            <label>Saldo actual (MXN)</label>
+            <label>Saldo actual (${getCurrencyCfg().code})</label>
             <input id="eaBal" type="number" step="0.01" value="${acc.balance}" class="field-input" required />
+          </div>
+          <div id="eaBalChangeBox" class="hidden" style="margin-bottom:11px;">
+            <div class="sec-sub" id="eaDiffText" style="font-weight:700;margin-bottom:6px;"></div>
+            <label class="radio-opt">
+              <input type="radio" name="eaBalMode" value="tx" checked />
+              <span><strong>Registrar movimiento de ajuste</strong> en historial (recomendado para que la auditoría cuadre)</span>
+            </label>
+            <label class="radio-opt">
+              <input type="radio" name="eaBalMode" value="initial" />
+              <span><strong>Ajustar saldo inicial</strong> sin crear movimiento (si corriges el saldo con el que empezaste)</span>
+            </label>
           </div>
           <label style="display:flex;align-items:center;gap:8px;font-size:13px;margin:10px 0 14px;">
             <input type="checkbox" id="eaProt" ${acc.protected ? 'checked' : ''} />
             🔒 Cuenta de ahorro intocable (no suma a Disponible real)
           </label>
           <div style="display:grid;gap:8px;">
-            <button type="submit" class="btn-block btn-primary">Guardar saldo</button>
-            ${state.accounts.length > 1 ? `<button type="button" id="btnDelAcc" class="btn-block btn-secondary" style="color:var(--rose);">Eliminar cuenta</button>` : ''}
+            <button type="submit" class="btn-block btn-primary">Guardar cambios</button>
+            ${!acc.archived && activeCount > 1 ? `<button type="button" id="btnArchAcc" class="btn-block btn-secondary">📦 Archivar cuenta (conserva historial)</button>` : ''}
+            ${acc.archived ? `<button type="button" id="btnUnarchAcc" class="btn-block btn-emerald">▶ Restaurar cuenta activa</button>` : ''}
+            ${state.accounts.length > 1 ? `<button type="button" id="btnDelAcc" class="btn-block btn-secondary" style="color:var(--rose);">🗑️ Eliminar cuenta</button>` : ''}
           </div>
         </form>
       `);
+
+      $('eaBal').addEventListener('input', () => {
+        const nb = round2(parseFloat($('eaBal').value));
+        const diff = isNaN(nb) ? 0 : round2(nb - oldBal);
+        const box = $('eaBalChangeBox');
+        if (Math.abs(diff) >= 0.005) {
+          box.classList.remove('hidden');
+          $('eaDiffText').textContent = `Cambio detectado: ${diff > 0 ? '+' : ''}${fmtRaw(diff)} — ¿cómo quieres registrarlo?`;
+        } else {
+          box.classList.add('hidden');
+        }
+      });
+
       $('accForm').addEventListener('submit', (e) => {
         e.preventDefault();
-        acc.name = $('eaName').value.trim() || acc.name;
-        acc.balance = round2($('eaBal').value);
+        const newName = $('eaName').value.trim() || acc.name;
+        const newBal = round2($('eaBal').value);
+        const diff = round2(newBal - oldBal);
+
+        acc.name = newName;
+        acc.balance = newBal;
         acc.protected = $('eaProt').checked;
+
+        if (Math.abs(diff) >= 0.005) {
+          const modeEl = document.querySelector('input[name="eaBalMode"]:checked');
+          const mode = modeEl ? modeEl.value : 'tx';
+          if (mode === 'tx') {
+            state.transactions.push({
+              id: uid('tx'),
+              type: diff > 0 ? 'income' : 'expense',
+              amount: Math.abs(diff),
+              date: todayISO(),
+              accountId: acc.id,
+              accountName: acc.name,
+              toAccountId: null,
+              category: 'Otros',
+              note: `Ajuste manual de saldo (${acc.name})`
+            });
+          } else {
+            acc.initialBalance = round2((acc.initialBalance || 0) + diff);
+          }
+        }
+
+        // Keep snapshots in sync when renaming
+        state.transactions.forEach(t => {
+          if (t.accountId === acc.id) t.accountName = acc.name;
+          if (t.toAccountId === acc.id) t.toAccountName = acc.name;
+        });
+
         saveState(); closeModal(); renderAll();
         showToast('Cuenta actualizada', `${acc.name}: ${fmt(acc.balance)}`, '✅');
       });
+
+      if ($('btnArchAcc')) {
+        $('btnArchAcc').addEventListener('click', () => {
+          const msg = Math.abs(acc.balance) > 0.005
+            ? `Esta cuenta aún tiene ${fmtRaw(acc.balance)}. Al archivarla dejará de sumar a tu saldo en Inicio (su historial se conserva). ¿Archivar "${acc.name}"?`
+            : `¿Archivar "${acc.name}"? Se ocultará de Inicio pero todo su historial quedará intacto.`;
+          if (!confirm(msg)) return;
+          acc.archived = true;
+          saveState(); closeModal(); renderAll();
+          showToast('Cuenta archivada', 'Puedes restaurarla cuando quieras desde Ajustes.', '📦');
+        });
+      }
+
+      if ($('btnUnarchAcc')) {
+        $('btnUnarchAcc').addEventListener('click', () => {
+          acc.archived = false;
+          saveState(); closeModal(); renderAll();
+          showToast('Cuenta restaurada', `${acc.name} volvió a Mis Cuentas.`, '▶');
+        });
+      }
+
       const del = $('btnDelAcc');
       if (del) del.addEventListener('click', () => {
         const warn = Math.abs(acc.balance) > 0.005
-          ? `Esta cuenta aún tiene ${fmt(acc.balance)}. ¿Seguro que quieres eliminar "${acc.name}"?`
-          : `¿Eliminar la cuenta "${acc.name}"?`;
+          ? `Esta cuenta aún tiene ${fmtRaw(acc.balance)}. ¿Seguro que quieres eliminar "${acc.name}"? (Su nombre se conservará en el historial)`
+          : `¿Eliminar la cuenta "${acc.name}"? (Su nombre se conservará en el historial)`;
         if (!confirm(warn)) return;
+        // Preserve account name snapshot on all related transactions before removing
+        state.transactions.forEach(t => {
+          if (t.accountId === acc.id) t.accountName = acc.name;
+          if (t.toAccountId === acc.id) t.toAccountName = acc.name;
+        });
         state.accounts = state.accounts.filter(a => a.id !== acc.id);
         saveState(); closeModal(); renderAll();
         showToast('Cuenta eliminada', `${acc.name} fue eliminada.`, '🗑️');
@@ -2512,6 +2827,7 @@
           amount: amt,
           date,
           accountId: accId,
+          accountName: acc ? acc.name : 'Tarjeta externa',
           toAccountId: null,
           category: debt.group === 'Suscripciones' ? 'Suscripciones' : 'Deudas',
           note: note ? `${debt.name} (${note})` : `Pago ${debt.name} · ${item.label}`,
@@ -3219,8 +3535,12 @@
     // Modal: Settings
     function openSettingsModal() {
       const isLight = state.settings.theme === 'light';
+      const priv = isPrivacyOn();
       const autoBak = loadAutoBackup();
+      const archived = getArchivedAccounts();
       const lastExp = state.settings.lastExportAt ? fmtShortDate(state.settings.lastExportAt.slice(0, 10)) : 'Sin respaldar aún';
+      const curCode = getCurrencyCfg().code;
+      const curFreq = state.settings.payFrequency || 'semanal';
 
       openModal(`
         <div class="modal-head">
@@ -3237,8 +3557,35 @@
           </div>
           <div class="switch-row">
             <div>
-              <div style="font-weight:700;font-size:13.5px;">Chip de pago semanal</div>
-              <div class="sec-sub">Monto rápido al registrar ingreso</div>
+              <div style="font-weight:700;font-size:13.5px;">Modo privacidad (👁️)</div>
+              <div class="sec-sub">Oculta los montos en pantalla</div>
+            </div>
+            <button type="button" id="togglePrivacySet" class="toggle ${priv ? 'on' : ''}"></button>
+          </div>
+          <div class="switch-row">
+            <div>
+              <div style="font-weight:700;font-size:13.5px;">Moneda</div>
+              <div class="sec-sub">Símbolo y formato de precios</div>
+            </div>
+            <select id="setCurrency" class="field-select" style="width:155px;padding:6px 8px;font-size:12px;">
+              ${Object.values(CURRENCIES).map(c => `<option value="${c.code}" ${c.code===curCode?'selected':''}>${c.label}</option>`).join('')}
+            </select>
+          </div>
+          <div class="switch-row">
+            <div>
+              <div style="font-weight:700;font-size:13.5px;">Frecuencia de pago</div>
+              <div class="sec-sub">Etiqueta de tu chip rápido</div>
+            </div>
+            <select id="setPayFreq" class="field-select" style="width:130px;padding:6px 8px;font-size:12.5px;">
+              <option value="semanal" ${curFreq==='semanal'?'selected':''}>Semanal</option>
+              <option value="quincenal" ${curFreq==='quincenal'?'selected':''}>Quincenal</option>
+              <option value="mensual" ${curFreq==='mensual'?'selected':''}>Mensual</option>
+            </select>
+          </div>
+          <div class="switch-row">
+            <div>
+              <div style="font-weight:700;font-size:13.5px;">Monto de ${esc(getPayFreqLabel().toLowerCase())}</div>
+              <div class="sec-sub">Acceso rápido en + Ingreso</div>
             </div>
             <input type="number" id="setWeekly" value="${state.settings.weeklyPayAmount || 0}" class="field-input" style="width:110px;padding:6px 8px;" />
           </div>
@@ -3250,6 +3597,20 @@
             <button type="button" id="btnAddNewAcc" class="btn-sm btn-primary">+ Cuenta</button>
           </div>
         </div>
+
+        ${archived.length ? `
+          <div class="card" style="background:var(--card-2);margin-bottom:12px;">
+            <div style="font-size:12px;font-weight:800;color:var(--muted);margin-bottom:7px;">📦 CUENTAS ARCHIVADAS (${archived.length})</div>
+            ${archived.map(a => `
+              <div style="display:flex;justify-content:space-between;align-items:center;padding:6px 0;border-bottom:1px solid var(--border);gap:8px;">
+                <div>
+                  <div style="font-size:13px;font-weight:700;">${esc(a.name)}</div>
+                  <div class="sec-sub">Saldo guardado: ${fmt(a.balance)}</div>
+                </div>
+                <button type="button" class="btn-sm btn-emerald" onclick="window.ML.restoreArchivedAccount('${a.id}')">▶ Restaurar</button>
+              </div>
+            `).join('')}
+          </div>` : ''}
 
         <div style="display:grid;gap:8px;margin-bottom:12px;">
           <button type="button" id="setAuditBtn" class="btn-block btn-secondary">🛡️ Auditar y cuadrar saldos</button>
@@ -3265,6 +3626,19 @@
       $('toggleTheme').addEventListener('click', () => {
         state.settings.theme = isLight ? 'dark' : 'light';
         saveState(); applyTheme(); openSettingsModal();
+      });
+      $('togglePrivacySet').addEventListener('click', () => {
+        state.settings.privacyMode = !priv;
+        saveState(); renderAll(); openSettingsModal();
+      });
+      $('setCurrency').addEventListener('change', (e) => {
+        state.settings.currency = e.target.value || 'MXN';
+        saveState(); renderAll();
+        showToast('Moneda actualizada', `Ahora usando ${getCurrencyCfg().label}.`, '💱');
+      });
+      $('setPayFreq').addEventListener('change', (e) => {
+        state.settings.payFrequency = e.target.value || 'semanal';
+        saveState(); openSettingsModal();
       });
       $('setWeekly').addEventListener('change', (e) => {
         state.settings.weeklyPayAmount = round2(e.target.value || 0);
@@ -3305,15 +3679,18 @@
       state.settings.lastExportAt = new Date().toISOString();
       saveState();
       const payload = Object.assign({}, state, { exportedAt: state.settings.lastExportAt });
+      state.settings.backupSnoozeUntil = null;
+      saveState();
       downloadFile(`mi-lana-respaldo-${todayISO()}.json`, JSON.stringify(payload, null, 2), 'application/json;charset=utf-8');
+      renderAll();
       showToast('Respaldo descargado', 'Guarda este archivo JSON en un lugar seguro.', '💾');
     }
 
     function exportCSV() {
       const headers = ['Fecha','Tipo','Categoria','Cuenta','Destino','Monto','Nota'];
       const rows = state.transactions.map(t => {
-        const acc = t.accountId === 'external' ? 'Tarjeta externa' : (getAccountById(t.accountId)?.name || '');
-        const toAcc = getAccountById(t.toAccountId)?.name || '';
+        const acc = getTxAccountLabel(t.accountId, t.accountName);
+        const toAcc = t.toAccountId ? getTxAccountLabel(t.toAccountId, t.toAccountName) : '';
         return [t.date, t.type, t.category, acc, toAcc, t.amount, t.note || '']
           .map(v => `"${String(v).replace(/"/g, '""')}"`).join(',');
       });
@@ -3366,6 +3743,21 @@
       goDeferred: () => { selectedDebtGroup = '⏸️ Aplazadas'; switchView('debts'); },
       setDebtGroup: (g) => { selectedDebtGroup = g; renderDebts(); },
       setHistType: (t) => { selectedHistType = t; renderHistory(); },
+      setAnalysisPeriod: (p) => { selectedAnalysisPeriod = p; renderAnalysis(); },
+      exportJSONNow: () => exportJSON(),
+      snoozeBackup: () => {
+        if (!state) return;
+        state.settings.backupSnoozeUntil = addDaysISO(todayISO(), 7);
+        saveState(); renderAll();
+        showToast('Recordatorio pospuesto', 'Te volveremos a recordar en 7 días.', '⏰');
+      },
+      restoreArchivedAccount: (accId) => {
+        const acc = getAccountById(accId);
+        if (!acc) return;
+        acc.archived = false;
+        saveState(); renderAll(); openSettingsModal();
+        showToast('Cuenta restaurada', `${acc.name} volvió a Mis Cuentas.`, '▶');
+      },
       toggleLeadDay: (d) => {
         const arr = state.settings.notifications.leadDays;
         const idx = arr.indexOf(d);
@@ -3383,8 +3775,15 @@
     $('btnQuickExpense').addEventListener('click', () => openTxModal('expense'));
     $('btnQuickIncome').addEventListener('click', () => openTxModal('income'));
     $('btnQuickTransfer').addEventListener('click', () => openTxModal('transfer'));
+    $('btnTogglePrivacy').addEventListener('click', () => {
+      if (!state) return;
+      state.settings.privacyMode = !state.settings.privacyMode;
+      saveState(); renderAll();
+      showToast(state.settings.privacyMode ? 'Modo privacidad activado' : 'Montos visibles', state.settings.privacyMode ? 'Tus saldos están ocultos en pantalla.' : 'Ya puedes ver tus montos.', '👁️');
+    });
     $('btnOpenNotif').addEventListener('click', () => state && openNotificationsModal());
     $('btnOpenSettings').addEventListener('click', () => state && openSettingsModal());
+    if ($('debtSearch')) $('debtSearch').addEventListener('input', renderDebts);
     $('btnNewDebt').addEventListener('click', openNewDebtModal);
     $('btnAddDineroPlus').addEventListener('click', () => {
       const dp = state.debts.find(d => d.group === 'Dinero Plus');
@@ -3437,6 +3836,11 @@
       if (waitingWorker) waitingWorker.postMessage({ type: 'SKIP_WAITING' });
       else window.location.reload();
     });
+
+    // Request persistent storage (helps prevent browser eviction on iOS/Android)
+    if (navigator.storage && navigator.storage.persist) {
+      navigator.storage.persist().catch(() => {});
+    }
 
     // Boot
     state = loadState();
