@@ -148,6 +148,45 @@
       font-size: 12.5px; margin-bottom: 7px; cursor: pointer;
     }
     .radio-opt input { margin-top: 2px; }
+    .cat-row { display: flex; gap: 7px; align-items: center; }
+    .cat-row select { flex: 1; min-width: 0; }
+    .budget-alert-strip {
+      background: rgba(245,158,11,0.14);
+      border: 1px solid rgba(245,158,11,0.38);
+      border-radius: 14px;
+      padding: 10px 13px;
+      margin-bottom: 12px;
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      font-size: 12.5px;
+    }
+    .budget-alert-strip.over {
+      background: rgba(244,63,94,0.16);
+      border-color: rgba(244,63,94,0.42);
+    }
+    .budget-item {
+      padding: 10px 12px;
+      border-radius: 14px;
+      background: var(--card-2);
+      border: 1px solid var(--border);
+      margin-bottom: 8px;
+    }
+    .budget-item:last-child { margin-bottom: 0; }
+    .budget-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .pbar-fill.ok { background: linear-gradient(90deg, #059669, #10b981); }
+    .pbar-fill.warn { background: linear-gradient(90deg, #d97706, #f59e0b); }
+    .pbar-fill.over { background: linear-gradient(90deg, #e11d48, #f43f5e); }
+    .goal-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 13px;
+      margin-bottom: 9px;
+      box-shadow: var(--shadow);
+    }
+    .goal-card.done { border-color: rgba(16,185,129,0.42); }
+    .goal-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+    .goal-title-row { display: flex; align-items: center; gap: 7px; font-weight: 800; font-size: 14.5px; }
+    .goal-actions { display: flex; gap: 6px; margin-top: 10px; flex-wrap: wrap; }
     .icon-btn:active { transform: scale(0.94); }
     .badge-count {
       position: absolute; top: -4px; right: -4px;
@@ -665,6 +704,7 @@
         <div id="overdueContainer"></div>
         <div id="deferredStripContainer"></div>
         <div id="backupReminderContainer"></div>
+        <div id="budgetAlertsContainer"></div>
 
         <div class="sec-head">
           <div>
@@ -688,6 +728,15 @@
           </div>
           <div id="timelineContainer"></div>
         </div>
+
+        <div class="sec-head">
+          <div>
+            <div class="sec-title">Metas y Apartados</div>
+            <div class="sec-sub" id="goalsTotalSub">Cajitas virtuales con objetivo</div>
+          </div>
+          <button type="button" class="btn-sm btn-primary" id="btnHomeAddGoal">+ Meta</button>
+        </div>
+        <div id="goalsContainer"></div>
 
         <div class="card">
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
@@ -771,6 +820,17 @@
         </div>
 
         <div class="card">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;">
+            <div>
+              <div class="sec-title">Presupuestos y topes</div>
+              <div class="sec-sub">Alertas al 80% y al exceder tu límite</div>
+            </div>
+            <button type="button" class="btn-sm btn-primary" id="btnAddBudget">+ Tope</button>
+          </div>
+          <div id="budgetsList"></div>
+        </div>
+
+        <div class="card">
           <div class="sec-title" style="margin-bottom:4px;">Salidas por categoría</div>
           <div class="sec-sub" id="analysisCatSub" style="margin-bottom:10px;">Gastos y pagos de deuda registrados</div>
           <div id="donutChartWrap" style="display:flex;flex-direction:column;align-items:center;"></div>
@@ -830,13 +890,13 @@
   (function() {
     'use strict';
 
-    const APP_VERSION = '1.0.5';
+    const APP_VERSION = '1.1.0';
     const STORAGE_KEY = 'mi_lana_pwa_data_v5';
     const AUTO_BACKUP_KEY = 'mi_lana_pwa_autobackup_v5';
     const ACC_COLORS = ['#10b981','#0ea5e9','#6366f1','#8b5cf6','#f43f5e','#f59e0b','#14b8a6','#ec4899'];
     const MONTH_ES = ['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
     const MONTH_FULL_ES = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
-    const CATEGORIES = ['Comida','Transporte','Deudas','Suscripciones','Sueldo','Universidad','Salud','Entretenimiento','Ahorro','Transferencia','Otros'];
+    const DEFAULT_CATEGORIES = ['Comida','Transporte','Deudas','Suscripciones','Sueldo','Universidad','Salud','Entretenimiento','Ahorro','Transferencia','Otros'];
     const DEFAULT_DEBT_GROUPS = ['Tarjeta de crédito','Préstamo','Suscripciones','Servicios','Compras a meses','Otros'];
     const CHART_COLORS = ['#6366f1','#06b6d4','#10b981','#f59e0b','#f43f5e','#8b5cf6','#ec4899','#14b8a6'];
 
@@ -960,7 +1020,10 @@
           { id: 'acc_ahorro', name: 'Ahorro Emergencia', balance: 0, protected: true, color: '#8b5cf6' }
         ],
         transactions: [],
-        debts: []
+        debts: [],
+        customCategories: [],
+        budgets: [],
+        goals: []
       };
     }
 
@@ -977,6 +1040,9 @@
         parsed.settings.privacyMode = !!parsed.settings.privacyMode;
         parsed.transactions = parsed.transactions || [];
         parsed.debts = parsed.debts || [];
+        parsed.customCategories = Array.isArray(parsed.customCategories) ? parsed.customCategories : [];
+        parsed.budgets = Array.isArray(parsed.budgets) ? parsed.budgets : [];
+        parsed.goals = Array.isArray(parsed.goals) ? parsed.goals : [];
         // Backfill account name snapshots so history never loses labels if an account is later deleted
         const accMap = {};
         parsed.accounts.forEach(a => { accMap[a.id] = a.name; });
@@ -1085,6 +1151,86 @@
         if (!merged.some(x => x.toLowerCase() === g.toLowerCase())) merged.push(g);
       });
       return merged;
+    }
+
+    // Custom Categories helpers
+    function getAllCategories() {
+      const merged = [...DEFAULT_CATEGORIES];
+      const addUnique = (c) => {
+        const clean = String(c || '').trim();
+        if (!clean) return;
+        if (!merged.some(x => x.toLowerCase() === clean.toLowerCase())) merged.push(clean);
+      };
+      if (state && Array.isArray(state.customCategories)) state.customCategories.forEach(addUnique);
+      if (state && Array.isArray(state.transactions)) state.transactions.forEach(t => addUnique(t.category));
+      if (state && Array.isArray(state.budgets)) state.budgets.forEach(b => addUnique(b.category));
+      return merged;
+    }
+
+    function addCustomCategory(rawName) {
+      const clean = String(rawName || '').trim();
+      if (!clean) return null;
+      const all = getAllCategories();
+      const existing = all.find(x => x.toLowerCase() === clean.toLowerCase());
+      if (existing) return existing;
+      if (!Array.isArray(state.customCategories)) state.customCategories = [];
+      state.customCategories.push(clean);
+      saveState();
+      return clean;
+    }
+
+    function categoryOptionsHTML(selectedCat) {
+      const all = getAllCategories();
+      return all.map(c => `<option value="${esc(c)}" ${c === selectedCat ? 'selected' : ''}>${esc(c)}</option>`).join('');
+    }
+
+    // Budgets helpers
+    function getBudgetPeriodRange(period) {
+      const today = todayISO();
+      if (period === 'weekly') {
+        const d = parseISO(today);
+        const day = d.getDay(); // 0=Sun, 1=Mon...
+        const diffToMon = (day === 0 ? -6 : 1 - day);
+        const mon = addDaysISO(today, diffToMon);
+        const sun = addDaysISO(mon, 6);
+        return { start: mon, end: sun, label: `Semanal (${fmtShortDate(mon)} – ${fmtShortDate(sun)})` };
+      }
+      const ym = today.slice(0, 7);
+      return { start: `${ym}-01`, end: `${ym}-31`, label: `Mensual (${fmtMonthLabel(ym)})` };
+    }
+
+    function computeBudgetStatus(b) {
+      const range = getBudgetPeriodRange(b.period || 'monthly');
+      const targetCat = String(b.category || '').toLowerCase();
+      const spent = round2(
+        (state.transactions || [])
+          .filter(t => (t.type === 'expense' || t.type === 'debt_payment')
+            && String(t.category || '').toLowerCase() === targetCat
+            && (t.date || '') >= range.start && (t.date || '') <= range.end)
+          .reduce((s, t) => s + Number(t.amount || 0), 0)
+      );
+      const limit = round2(Math.max(0.01, Number(b.limit || 0)));
+      const pct = Math.round((spent / limit) * 100);
+      const remaining = round2(limit - spent);
+      const status = pct >= 100 ? 'over' : (pct >= 80 ? 'warn' : 'ok');
+      return { spent, limit, pct, remaining, status, rangeLabel: range.label };
+    }
+
+    function checkBudgetAlertAfterExpense(category) {
+      if (!state || !Array.isArray(state.budgets) || !state.budgets.length) return false;
+      const matches = state.budgets.filter(b => String(b.category || '').toLowerCase() === String(category || '').toLowerCase());
+      for (const b of matches) {
+        const st = computeBudgetStatus(b);
+        if (st.status === 'over') {
+          showToast(`🚨 Tope excedido: ${b.category}`, `Llevas ${fmt(st.spent)} de ${fmt(st.limit)} (${st.pct}% · ${b.period==='weekly'?'semanal':'mensual'}).`, '🚨');
+          return true;
+        }
+        if (st.status === 'warn') {
+          showToast(`⚠️ Cerca de tu tope: ${b.category}`, `Llevas ${fmt(st.spent)} de ${fmt(st.limit)} (${st.pct}%). Te quedan ${fmt(st.remaining)}.`, '⚠️');
+          return true;
+        }
+      }
+      return false;
     }
 
     function renderGroupChipsHTML(containerId, inputId, currentVal) {
@@ -1421,6 +1567,27 @@
         $('backupReminderContainer').innerHTML = '';
       }
 
+      // Budget alert banner on Home (only if any budget is >= 80% or >= 100%)
+      const flaggedBudgets = (state.budgets || [])
+        .map(b => ({ b, st: computeBudgetStatus(b) }))
+        .filter(x => x.st.status !== 'ok')
+        .sort((a, b) => b.st.pct - a.st.pct);
+      if (flaggedBudgets.length > 0) {
+        const topB = flaggedBudgets[0];
+        const isOver = topB.st.status === 'over';
+        const extra = flaggedBudgets.length > 1 ? ` (+${flaggedBudgets.length - 1} más)` : '';
+        $('budgetAlertsContainer').innerHTML = `
+          <div class="budget-alert-strip ${isOver ? 'over' : ''}">
+            <div>
+              ${isOver ? '🚨' : '⚠️'} <strong>${esc(topB.b.category)} (${topB.st.pct}%)${extra}:</strong>
+              ${fmt(topB.st.spent)} / ${fmt(topB.st.limit)}
+            </div>
+            <button type="button" class="sec-link" style="color:${isOver?'#fda4af':'#fcd34d'};white-space:nowrap;" onclick="window.ML.goAnalysis()">Ver topes →</button>
+          </div>`;
+      } else {
+        $('budgetAlertsContainer').innerHTML = '';
+      }
+
       // Accounts Grid (active accounts only)
       const activeAccs = getActiveAccounts();
       $('accountsGrid').innerHTML = activeAccs.map(acc => `
@@ -1508,6 +1675,67 @@
                     </span>
                   </div>
                 `).join('')}
+              </div>
+            </div>`;
+        }).join('');
+      }
+
+      // Goals / Apartados section
+      const goals = state.goals || [];
+      const totalSavedGoals = round2(goals.reduce((s, g) => s + Number(g.saved || 0), 0));
+      if ($('goalsTotalSub')) {
+        $('goalsTotalSub').textContent = goals.length
+          ? `${goals.length} meta${goals.length===1?'':'s'} · Apartado: ${fmt(totalSavedGoals)}`
+          : 'Cajitas virtuales con objetivo';
+      }
+      if (!goals.length) {
+        $('goalsContainer').innerHTML = `
+          <div class="card" style="text-align:center;padding:16px 14px;">
+            <div class="sec-sub" style="margin-bottom:9px;">Crea apartados virtuales para juntar antes de un corte, mantenimiento o regalo.</div>
+            <button type="button" class="btn-sm btn-secondary" onclick="window.ML.openGoalModal()">🎯 Crear mi primera meta</button>
+          </div>`;
+      } else {
+        $('goalsContainer').innerHTML = goals.map(g => {
+          const target = round2(Math.max(0.01, Number(g.target || 0)));
+          const saved = round2(Math.max(0, Number(g.saved || 0)));
+          const rem = round2(Math.max(0, target - saved));
+          const pct = Math.min(100, Math.round((saved / target) * 100));
+          const done = rem <= 0.005;
+          let paceText = '';
+          if (!done && g.targetDate) {
+            const dLeft = diffDays(g.targetDate, today);
+            if (dLeft > 0) {
+              const weeks = Math.max(1, Math.ceil(dLeft / 7));
+              paceText = ` · ${fmtShortDate(g.targetDate)} (~${fmt(round2(rem / weeks))}/sem)`;
+            } else if (dLeft === 0) {
+              paceText = ' · Fecha límite HOY';
+            } else {
+              paceText = ` · Pasó hace ${Math.abs(dLeft)} d`;
+            }
+          } else if (g.targetDate) {
+            paceText = ` · Meta ${fmtShortDate(g.targetDate)}`;
+          }
+          return `
+            <div class="goal-card ${done ? 'done' : ''}">
+              <div class="goal-top">
+                <div style="min-width:0;">
+                  <div class="goal-title-row">
+                    <span class="acc-dot" style="background:${esc(g.color || '#6366f1')}"></span>
+                    <span>${esc(g.name)}</span>
+                  </div>
+                  <div class="debt-note">${done ? '🎉 ¡Meta completada!' : `Faltan ${fmt(rem)}`}${esc(paceText)}</div>
+                  ${g.note ? `<div class="debt-note">${esc(g.note)}</div>` : ''}
+                </div>
+                <div style="text-align:right;white-space:nowrap;">
+                  <div style="font-size:15px;font-weight:800;" class="${done ? 'text-emerald' : ''}">${fmt(saved)}</div>
+                  <div class="sec-sub">de ${fmt(target)} (${pct}%)</div>
+                </div>
+              </div>
+              <div class="pbar"><div class="pbar-fill ${done ? 'ok' : ''}" style="width:${pct}%"></div></div>
+              <div class="goal-actions">
+                <button type="button" class="btn-sm btn-emerald" onclick="window.ML.openGoalMoveModal('${g.id}','add')">+ Aportar</button>
+                ${saved > 0 ? `<button type="button" class="btn-sm btn-secondary" onclick="window.ML.openGoalMoveModal('${g.id}','withdraw')">- Retirar</button>` : ''}
+                <button type="button" class="btn-sm btn-secondary" onclick="window.ML.openGoalModal('${g.id}')">Editar</button>
               </div>
             </div>`;
         }).join('');
@@ -1917,6 +2145,40 @@
           <span><strong style="color:#a78bfa;">Intocable:</strong> ${fmt(prot)} (${protPct}%)</span>
         </div>`;
 
+      // Render Budgets & Spending Limits
+      const budgets = state.budgets || [];
+      if (!budgets.length) {
+        $('budgetsList').innerHTML = `<div class="empty-msg" style="padding:12px 6px;">Sin topes configurados. Toca <strong>+ Tope</strong> para poner un límite semanal o mensual a cualquier categoría.</div>`;
+      } else {
+        $('budgetsList').innerHTML = budgets.map(b => {
+          const st = computeBudgetStatus(b);
+          const barW = Math.min(100, st.pct);
+          const badgeHTML = st.status === 'over'
+            ? `<span class="pill-red">🚨 Excedido (${st.pct}%)</span>`
+            : (st.status === 'warn'
+              ? `<span class="pill-amber">⚠️ ${st.pct}%</span>`
+              : `<span class="pill-ok">${st.pct}%</span>`);
+          return `
+            <div class="budget-item">
+              <div class="budget-top">
+                <div>
+                  <strong style="font-size:13.5px;">${esc(b.category)}</strong>
+                  <div class="sec-sub">${esc(st.rangeLabel)}</div>
+                </div>
+                <div style="display:flex;align-items:center;gap:6px;">
+                  ${badgeHTML}
+                  <button type="button" class="btn-sm btn-secondary" style="padding:3px 8px;font-size:11px;" onclick="window.ML.openBudgetModal('${b.id}')">Editar</button>
+                </div>
+              </div>
+              <div class="pbar" style="height:8px;"><div class="pbar-fill ${st.status}" style="width:${barW}%"></div></div>
+              <div class="debt-meta-row" style="margin-top:5px;">
+                <span>Gastado: <strong>${fmt(st.spent)}</strong> de ${fmt(st.limit)}</span>
+                <span class="${st.remaining < 0 ? 'text-rose' : 'text-emerald'}">${st.remaining < 0 ? `Te pasaste ${fmt(Math.abs(st.remaining))}` : `Te quedan ${fmt(st.remaining)}`}</span>
+              </div>
+            </div>`;
+        }).join('');
+      }
+
       const outTxs = periodTxs.filter(t => t.type === 'expense' || t.type === 'debt_payment');
       const byCat = {};
       outTxs.forEach(t => {
@@ -2091,9 +2353,12 @@
           ${type !== 'transfer' ? `
             <div class="field">
               <label>Categoría</label>
-              <select id="txCat" class="field-select">
-                ${CATEGORIES.map(c => `<option value="${c}" ${(type==='income'&&c==='Sueldo')||(type==='expense'&&c==='Comida')?'selected':''}>${c}</option>`).join('')}
-              </select>
+              <div class="cat-row">
+                <select id="txCat" class="field-select">
+                  ${categoryOptionsHTML(type === 'income' ? 'Sueldo' : 'Comida')}
+                </select>
+                <button type="button" id="btnQuickNewCat" class="btn-sm btn-secondary" style="padding:10px 11px;white-space:nowrap;">+ Nueva</button>
+              </div>
             </div>` : ''}
           <div class="field">
             <label>Concepto / Nota</label>
@@ -2111,6 +2376,17 @@
       if ($('txAcc')) {
         $('txAcc').addEventListener('change', checkProt);
         checkProt();
+      }
+      if ($('btnQuickNewCat') && $('txCat')) {
+        $('btnQuickNewCat').addEventListener('click', () => {
+          const name = prompt('Nombre de la nueva categoría (ej. Mascotas, Gym, Bici, Regalos):');
+          if (!name || !name.trim()) return;
+          const saved = addCustomCategory(name);
+          if (saved) {
+            $('txCat').innerHTML = categoryOptionsHTML(saved);
+            showToast('Categoría creada', `"${saved}" agregada a tus categorías.`, '🏷️');
+          }
+        });
       }
 
       const updateSplitUI = () => {
@@ -2319,7 +2595,10 @@
         saveState();
         closeModal();
         renderAll();
-        showToast('Guardado', `${titles[type]} por ${fmt(amt)} registrado.`, '✅');
+        const warned = (type === 'expense' && $('txCat')) ? checkBudgetAlertAfterExpense($('txCat').value) : false;
+        if (!warned) {
+          showToast('Guardado', `${titles[type]} por ${fmt(amt)} registrado.`, '✅');
+        }
       });
     }
 
@@ -2375,9 +2654,12 @@
             </div>` : ''}
           <div class="field">
             <label>Categoría</label>
-            <select id="etCat" class="field-select">
-              ${CATEGORIES.map(c => `<option value="${c}" ${c===tx.category?'selected':''}>${c}</option>`).join('')}
-            </select>
+            <div class="cat-row">
+              <select id="etCat" class="field-select">
+                ${categoryOptionsHTML(tx.category || 'Otros')}
+              </select>
+              <button type="button" id="btnEtNewCat" class="btn-sm btn-secondary" style="padding:10px 11px;white-space:nowrap;">+ Nueva</button>
+            </div>
           </div>
           <div class="field">
             <label>Concepto / Nota</label>
@@ -2428,6 +2710,17 @@
       };
       $('etAcc').addEventListener('change', checkEtProt);
       checkEtProt();
+      if ($('btnEtNewCat') && $('etCat')) {
+        $('btnEtNewCat').addEventListener('click', () => {
+          const name = prompt('Nombre de la nueva categoría:');
+          if (!name || !name.trim()) return;
+          const saved = addCustomCategory(name);
+          if (saved) {
+            $('etCat').innerHTML = categoryOptionsHTML(saved);
+            showToast('Categoría creada', `"${saved}" agregada.`, '🏷️');
+          }
+        });
+      }
 
       $('editTxForm').addEventListener('submit', (e) => {
         e.preventDefault();
@@ -3478,6 +3771,340 @@
       });
     }
 
+    // Modal: Custom Categories Manager
+    function openCategoriesModal() {
+      const custom = (state.customCategories || []);
+      openModal(`
+        <div class="modal-head">
+          <span class="modal-title">🏷️ Categorías personalizadas</span>
+          <button type="button" class="btn-sm btn-secondary" onclick="window.ML.closeModal()">✕</button>
+        </div>
+        <form id="addCatForm" style="display:flex;gap:7px;margin-bottom:13px;">
+          <input id="newCatInp" type="text" class="field-input" placeholder="Ej. Mascotas, Gym, Bici, Regalos..." required />
+          <button type="submit" class="btn-sm btn-primary" style="padding:0 14px;white-space:nowrap;">+ Crear</button>
+        </form>
+        <div class="card" style="background:var(--card-2);margin-bottom:10px;">
+          <div style="font-size:12px;font-weight:800;color:var(--muted);margin-bottom:7px;">TUS CATEGORÍAS (${custom.length})</div>
+          ${custom.length ? custom.map(c => `
+            <div style="display:flex;justify-content:space-between;align-items:center;padding:7px 0;border-bottom:1px solid var(--border);">
+              <strong style="font-size:13.5px;">${esc(c)}</strong>
+              <button type="button" class="btn-sm btn-secondary" style="color:var(--rose);padding:3px 9px;" onclick="window.ML.deleteCustomCategory('${esc(c)}')">Quitar</button>
+            </div>
+          `).join('') : '<div class="sec-sub">Aún no has creado categorías propias.</div>'}
+        </div>
+        <div class="card" style="background:var(--card-2);margin-bottom:0;">
+          <div style="font-size:12px;font-weight:800;color:var(--muted);margin-bottom:7px;">CATEGORÍAS BASE</div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            ${DEFAULT_CATEGORIES.map(c => `<span class="chip">${esc(c)}</span>`).join('')}
+          </div>
+        </div>
+      `);
+
+      $('addCatForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const val = $('newCatInp').value.trim();
+        if (!val) return;
+        const added = addCustomCategory(val);
+        if (added) {
+          showToast('Categoría lista', `"${added}" ya está disponible en tus movimientos y topes.`, '🏷️');
+          openCategoriesModal();
+        }
+      });
+    }
+
+    function deleteCustomCategory(catName) {
+      if (!confirm(`¿Quitar "${catName}" de tus categorías personalizadas? (Tus movimientos anteriores la conservarán)`)) return;
+      state.customCategories = (state.customCategories || []).filter(c => c !== catName);
+      saveState();
+      openCategoriesModal();
+      showToast('Categoría quitada', `"${catName}" fue eliminada de la lista.`, '🗑️');
+    }
+
+    // Modal: Add / Edit Budget (Spending Limit)
+    function openBudgetModal(budgetId) {
+      const existing = budgetId ? (state.budgets || []).find(b => b.id === budgetId) : null;
+      const curCat = existing ? existing.category : 'Comida';
+      const curPeriod = existing ? (existing.period || 'monthly') : 'monthly';
+
+      openModal(`
+        <div class="modal-head">
+          <span class="modal-title">${existing ? 'Editar tope de gasto' : '🎯 Nuevo tope de gasto'}</span>
+          <button type="button" class="btn-sm btn-secondary" onclick="window.ML.closeModal()">✕</button>
+        </div>
+        <form id="budgetForm">
+          <div class="field">
+            <label>Categoría</label>
+            <div class="cat-row">
+              <select id="bdCat" class="field-select">${categoryOptionsHTML(curCat)}</select>
+              <button type="button" id="btnBdNewCat" class="btn-sm btn-secondary" style="padding:10px 11px;white-space:nowrap;">+ Nueva</button>
+            </div>
+          </div>
+          <div class="row-2">
+            <div class="field">
+              <label>Límite (${getCurrencyCfg().code})</label>
+              <input id="bdLimit" type="number" step="0.01" min="1" value="${existing ? existing.limit : ''}" placeholder="Ej. 1500" class="field-input" required />
+            </div>
+            <div class="field">
+              <label>Periodo</label>
+              <select id="bdPeriod" class="field-select">
+                <option value="monthly" ${curPeriod==='monthly'?'selected':''}>Mensual</option>
+                <option value="weekly" ${curPeriod==='weekly'?'selected':''}>Semanal (Lun–Dom)</option>
+              </select>
+            </div>
+          </div>
+          <div class="info-box">
+            La barra se pondrá <strong>amarilla al 80%</strong> y <strong>roja al llegar al 100%</strong>, además de avisarte en Inicio y al registrar gastos.
+          </div>
+          <div style="display:grid;gap:8px;">
+            <button type="submit" class="btn-block btn-primary">${existing ? 'Guardar cambios' : 'Crear tope'}</button>
+            ${existing ? `<button type="button" id="btnDelBudget" class="btn-block btn-secondary" style="color:var(--rose);">🗑️ Eliminar tope</button>` : ''}
+          </div>
+        </form>
+      `);
+
+      $('btnBdNewCat').addEventListener('click', () => {
+        const name = prompt('Nombre de la nueva categoría:');
+        if (!name || !name.trim()) return;
+        const saved = addCustomCategory(name);
+        if (saved) $('bdCat').innerHTML = categoryOptionsHTML(saved);
+      });
+
+      $('budgetForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const cat = $('bdCat').value;
+        const limit = round2($('bdLimit').value);
+        const period = $('bdPeriod').value || 'monthly';
+        if (!(limit > 0)) return;
+        if (!Array.isArray(state.budgets)) state.budgets = [];
+
+        if (existing) {
+          existing.category = cat;
+          existing.limit = limit;
+          existing.period = period;
+        } else {
+          const dup = state.budgets.find(b => b.category.toLowerCase() === cat.toLowerCase() && b.period === period);
+          if (dup) {
+            dup.limit = limit;
+          } else {
+            state.budgets.push({ id: uid('bdg'), category: cat, limit, period });
+          }
+        }
+        saveState(); closeModal(); renderAll();
+        showToast('Tope guardado', `${cat}: ${fmt(limit)} (${period==='weekly'?'semanal':'mensual'}).`, '🎯');
+      });
+
+      if ($('btnDelBudget') && existing) {
+        $('btnDelBudget').addEventListener('click', () => {
+          if (!confirm(`¿Eliminar el tope de "${existing.category}"?`)) return;
+          state.budgets = state.budgets.filter(b => b.id !== existing.id);
+          saveState(); closeModal(); renderAll();
+          showToast('Tope eliminado', `Ya no hay límite en ${existing.category}.`, '🗑️');
+        });
+      }
+    }
+
+    // Modal: Add / Edit Goal (Meta / Apartado)
+    function openGoalModal(goalId) {
+      const existing = goalId ? (state.goals || []).find(g => g.id === goalId) : null;
+      let chosenColor = existing ? (existing.color || ACC_COLORS[2]) : ACC_COLORS[2];
+
+      openModal(`
+        <div class="modal-head">
+          <span class="modal-title">${existing ? 'Editar meta / apartado' : '🎯 Nueva meta o apartado'}</span>
+          <button type="button" class="btn-sm btn-secondary" onclick="window.ML.closeModal()">✕</button>
+        </div>
+        <form id="goalForm">
+          <div class="field">
+            <label>Nombre de la meta</label>
+            <input id="glName" type="text" value="${existing ? esc(existing.name) : ''}" class="field-input" placeholder="Ej. Celular dic, Mantenimiento bici, Viaje..." required />
+          </div>
+          <div class="row-2">
+            <div class="field">
+              <label>Objetivo (${getCurrencyCfg().code})</label>
+              <input id="glTarget" type="number" step="0.01" min="1" value="${existing ? existing.target : ''}" class="field-input" placeholder="0.00" required />
+            </div>
+            <div class="field">
+              <label>Ya apartado</label>
+              <input id="glSaved" type="number" step="0.01" min="0" value="${existing ? existing.saved : '0'}" class="field-input" required />
+            </div>
+          </div>
+          <div class="field">
+            <label>Fecha objetivo (opcional — calcula ahorro semanal)</label>
+            <input id="glDate" type="date" value="${existing && existing.targetDate ? existing.targetDate : ''}" class="field-input" />
+          </div>
+          <div class="field">
+            <label>Color</label>
+            <div class="color-row" id="glColorRow">
+              ${ACC_COLORS.map(c => `<button type="button" class="color-swatch ${c===chosenColor?'selected':''}" data-color="${c}" style="background:${c}"></button>`).join('')}
+            </div>
+          </div>
+          <div class="field">
+            <label>Nota opcional</label>
+            <input id="glNote" type="text" value="${existing ? esc(existing.note || '') : ''}" class="field-input" placeholder="Ej. Apartado en cajita de ahorro" />
+          </div>
+          <div style="display:grid;gap:8px;">
+            <button type="submit" class="btn-block btn-primary">${existing ? 'Guardar meta' : 'Crear meta'}</button>
+            ${existing ? `<button type="button" id="btnDelGoal" class="btn-block btn-secondary" style="color:var(--rose);">🗑️ Eliminar meta</button>` : ''}
+          </div>
+        </form>
+      `);
+
+      $('glColorRow').querySelectorAll('.color-swatch').forEach(btn => {
+        btn.addEventListener('click', () => {
+          chosenColor = btn.dataset.color;
+          $('glColorRow').querySelectorAll('.color-swatch').forEach(b => b.classList.toggle('selected', b === btn));
+        });
+      });
+
+      $('goalForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const name = $('glName').value.trim();
+        const target = round2($('glTarget').value);
+        const saved = round2(Math.max(0, parseFloat($('glSaved').value) || 0));
+        const targetDate = $('glDate').value || null;
+        const note = $('glNote').value.trim();
+        if (!name || !(target > 0)) return;
+        if (!Array.isArray(state.goals)) state.goals = [];
+
+        if (existing) {
+          existing.name = name;
+          existing.target = target;
+          existing.saved = saved;
+          existing.targetDate = targetDate;
+          existing.color = chosenColor;
+          existing.note = note;
+        } else {
+          state.goals.push({ id: uid('goal'), name, target, saved, targetDate, color: chosenColor, note });
+        }
+        saveState(); closeModal(); renderAll();
+        showToast('Meta guardada', `${name} (${fmt(saved)} / ${fmt(target)}).`, '🎯');
+      });
+
+      if ($('btnDelGoal') && existing) {
+        $('btnDelGoal').addEventListener('click', () => {
+          if (!confirm(`¿Eliminar la meta "${existing.name}"? (Tus saldos de cuentas no cambian)`)) return;
+          state.goals = state.goals.filter(g => g.id !== existing.id);
+          saveState(); closeModal(); renderAll();
+          showToast('Meta eliminada', `"${existing.name}" fue eliminada.`, '🗑️');
+        });
+      }
+    }
+
+    // Modal: Add / Withdraw money from a Goal (virtual or linked transfer)
+    function openGoalMoveModal(goalId, dir) {
+      const g = (state.goals || []).find(x => x.id === goalId);
+      if (!g) return;
+      const isAdd = dir === 'add';
+      const rem = round2(Math.max(0, Number(g.target) - Number(g.saved || 0)));
+      const activeAccs = getActiveAccounts();
+      const canTransfer = activeAccs.length >= 2;
+      const defFrom = firstUnprotectedAccountId();
+      const protAcc = activeAccs.find(a => a.protected && a.id !== defFrom);
+      const defTo = protAcc ? protAcc.id : (activeAccs.find(a => a.id !== defFrom)?.id || defFrom);
+
+      openModal(`
+        <div class="modal-head">
+          <span class="modal-title">${isAdd ? '➕ Aportar a meta' : '➖ Retirar de meta'}</span>
+          <button type="button" class="btn-sm btn-secondary" onclick="window.ML.closeModal()">✕</button>
+        </div>
+        <div class="card" style="background:var(--card-2);margin-bottom:12px;">
+          <div style="font-weight:800;font-size:15px;">${esc(g.name)}</div>
+          <div class="sec-sub">Apartado: <strong>${fmt(g.saved)}</strong> de ${fmt(g.target)}${rem > 0 ? ` · Faltan ${fmt(rem)}` : ' · 🎉 Completada'}</div>
+        </div>
+        ${isAdd && rem > 0 ? `
+          <div style="margin-bottom:10px;">
+            <button type="button" class="chip active" onclick="document.getElementById('gmAmt').value='${rem.toFixed(2)}';">⚡ Completar meta (${fmt(rem)})</button>
+          </div>` : ''}
+        <form id="goalMoveForm">
+          <div class="field">
+            <label>Monto (${getCurrencyCfg().code})</label>
+            <input id="gmAmt" type="number" step="0.01" min="0.01" ${!isAdd ? `max="${g.saved}"` : ''} class="field-input" placeholder="0.00" required />
+          </div>
+          ${canTransfer ? `
+            <label style="display:flex;align-items:center;gap:8px;font-size:13px;margin:10px 0;">
+              <input type="checkbox" id="gmMoveAcc" />
+              ⇄ También transferir dinero real entre mis cuentas
+            </label>
+            <div id="gmTransferBox" class="hidden">
+              <div class="field">
+                <label>Cuenta origen</label>
+                <select id="gmFrom" class="field-select">${accountOptionsHTML(isAdd ? defFrom : defTo)}</select>
+              </div>
+              <div id="gmProtWarn" class="warn-box hidden">
+                ⚠️ <strong>Cuenta intocable:</strong> Estás retirando de tu ahorro protegido.
+                <label style="display:flex;align-items:center;gap:6px;margin-top:6px;color:inherit;">
+                  <input type="checkbox" id="gmProtConfirm" /> Confirmo que es una emergencia
+                </label>
+              </div>
+              <div class="field">
+                <label>Cuenta destino</label>
+                <select id="gmTo" class="field-select">${accountOptionsHTML(isAdd ? defTo : defFrom)}</select>
+              </div>
+            </div>` : ''}
+          <button type="submit" class="btn-block ${isAdd ? 'btn-emerald' : 'btn-primary'}">${isAdd ? 'Guardar aporte' : 'Confirmar retiro'}</button>
+        </form>
+      `);
+
+      const checkGmProt = () => {
+        if (!canTransfer || !$('gmMoveAcc').checked) return;
+        const fromAcc = getAccountById($('gmFrom').value);
+        $('gmProtWarn').classList.toggle('hidden', !(fromAcc && fromAcc.protected));
+      };
+      if (canTransfer) {
+        $('gmMoveAcc').addEventListener('change', () => {
+          $('gmTransferBox').classList.toggle('hidden', !$('gmMoveAcc').checked);
+          checkGmProt();
+        });
+        $('gmFrom').addEventListener('change', checkGmProt);
+      }
+
+      $('goalMoveForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const amt = round2($('gmAmt').value);
+        if (!(amt > 0)) return;
+        if (!isAdd && amt > Number(g.saved || 0) + 0.005) {
+          showToast('Monto mayor al apartado', `Solo tienes ${fmt(g.saved)} en esta meta.`, '⚠️');
+          return;
+        }
+
+        if (canTransfer && $('gmMoveAcc').checked) {
+          const fromAcc = getAccountById($('gmFrom').value);
+          const toAcc = getAccountById($('gmTo').value);
+          if (!fromAcc || !toAcc || fromAcc.id === toAcc.id) {
+            showToast('Elige cuentas distintas', 'Origen y destino deben ser diferentes.', '⚠️');
+            return;
+          }
+          if (fromAcc.protected && !$('gmProtConfirm').checked) {
+            showToast('Cuenta protegida', 'Confirma la casilla de emergencia para mover dinero de esa cuenta.', '🔒');
+            return;
+          }
+          fromAcc.balance = round2(fromAcc.balance - amt);
+          toAcc.balance = round2(toAcc.balance + amt);
+          state.transactions.push({
+            id: uid('tx'),
+            type: 'transfer',
+            amount: amt,
+            date: todayISO(),
+            accountId: fromAcc.id,
+            accountName: fromAcc.name,
+            toAccountId: toAcc.id,
+            toAccountName: toAcc.name,
+            category: 'Ahorro',
+            note: `${isAdd ? 'Aporte' : 'Retiro'} meta: ${g.name}`
+          });
+        }
+
+        g.saved = isAdd ? round2(Number(g.saved || 0) + amt) : round2(Math.max(0, Number(g.saved || 0) - amt));
+        saveState(); closeModal(); renderAll();
+        const reached = isAdd && g.saved >= Number(g.target);
+        showToast(
+          reached ? '🎉 ¡Meta completada!' : (isAdd ? 'Aporte guardado' : 'Retiro registrado'),
+          `${g.name}: ${fmt(g.saved)} de ${fmt(g.target)}.`,
+          reached ? '🎉' : '🎯'
+        );
+      });
+    }
+
     // Modal: Balance Audit & Safe Reconciliation
     function openAuditModal() {
       const rows = state.accounts.map(acc => {
@@ -3613,6 +4240,7 @@
           </div>` : ''}
 
         <div style="display:grid;gap:8px;margin-bottom:12px;">
+          <button type="button" id="setCatBtn" class="btn-block btn-secondary">🏷️ Gestionar categorías</button>
           <button type="button" id="setAuditBtn" class="btn-block btn-secondary">🛡️ Auditar y cuadrar saldos</button>
           <button type="button" id="setExportJson" class="btn-block btn-primary">⬇ Exportar respaldo (.json)</button>
           <button type="button" id="setImportJson" class="btn-block btn-secondary">📥 Importar respaldo (.json)</button>
@@ -3645,6 +4273,7 @@
         saveState();
       });
       $('btnAddNewAcc').addEventListener('click', openAddAccountModal);
+      $('setCatBtn').addEventListener('click', openCategoriesModal);
       $('setAuditBtn').addEventListener('click', openAuditModal);
       $('setExportJson').addEventListener('click', exportJSON);
       $('setImportJson').addEventListener('click', () => $('jsonFileInput').click());
@@ -3711,6 +4340,9 @@
           data.settings = data.settings || {};
           data.settings.notifications = data.settings.notifications || { enabled: true, leadDays: [7,3,1,0], hour: '09:00', notifiedLog: {} };
           data.transactions = data.transactions || [];
+          data.customCategories = Array.isArray(data.customCategories) ? data.customCategories : [];
+          data.budgets = Array.isArray(data.budgets) ? data.budgets : [];
+          data.goals = Array.isArray(data.goals) ? data.goals : [];
           if (state) saveAutoBackup('antes de importar JSON');
           state = data;
           saveState();
@@ -3736,6 +4368,11 @@
       openEditAccount,
       openAddAccountModal,
       applyAuditAccount,
+      openBudgetModal,
+      openGoalModal,
+      openGoalMoveModal,
+      deleteCustomCategory,
+      goAnalysis: () => switchView('analysis'),
       openDebtDetail,
       openEditDebt,
       openAddCharge,
@@ -3772,6 +4409,8 @@
     });
     $('btnHeroProj').addEventListener('click', () => switchView('projection'));
     $('btnHomeAddAcc').addEventListener('click', openAddAccountModal);
+    $('btnHomeAddGoal').addEventListener('click', () => openGoalModal());
+    $('btnAddBudget').addEventListener('click', () => openBudgetModal());
     $('btnQuickExpense').addEventListener('click', () => openTxModal('expense'));
     $('btnQuickIncome').addEventListener('click', () => openTxModal('income'));
     $('btnQuickTransfer').addEventListener('click', () => openTxModal('transfer'));
